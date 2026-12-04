@@ -1,0 +1,1107 @@
+import './style.css';
+import { sfx } from './engine/audio';
+import { SeededRNG } from './engine/rng';
+import { CARD_CATALOG, DECK_PRESETS, getCardById } from './game/cards';
+import { ELEMENTS } from './game/elements';
+import { ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
+import {
+  createBattleState,
+  fleeBattle,
+  getPlayableSlots,
+  getPlayerXpRank,
+  isSlotPlayable,
+  playTurn,
+  stepBattleAnimations,
+} from './game/state';
+import {
+  loadEquippedDeck,
+  loadProgress,
+  loadWorldCrimes,
+  saveEquippedDeck,
+  saveProgress,
+  saveWorldCrimes,
+} from './game/storage';
+import type { BattleState, CardDef, GameView, PlayerProgress, WorldCrime } from './game/types';
+import {
+  getVillainById,
+  rollCrimeWaveVillains,
+  rollHenchmanVillain,
+  VILLAIN_CATALOG,
+  type VillainTier,
+} from './game/villains';
+import { renderBattleCanvas } from './render/canvasRenderer';
+import { attachPointerDrag } from './ui/dragDrop';
+
+const app = document.querySelector<HTMLDivElement>('#app');
+if (!app) throw new Error('Missing #app root element');
+
+type DeckSubTab = 'fire' | 'ice' | 'muscle' | 'lightning' | 'rare' | 'cosmic' | 'gear';
+type ShopSubTab = 'items' | 'gear';
+type CodexSubTab = 'rules' | 'villains' | 'trophies';
+type VillainFilter = 'ALL' | VillainTier;
+
+let progress: PlayerProgress = loadProgress();
+let equippedDeck: [string, string, string, string, string] = loadEquippedDeck();
+let worldCrimes: WorldCrime[] = loadWorldCrimes();
+let selectedDeckSlot = 0;
+let currentView: GameView = 'world';
+let deckSubTab: DeckSubTab = 'fire';
+let shopSubTab: ShopSubTab = 'items';
+let codexSubTab: CodexSubTab = 'rules';
+let villainFilter: VillainFilter = 'ALL';
+let battle: BattleState | null = null;
+let battleDrawerOpen = false;
+let shopNotice = '';
+let currentFps = 60;
+let suppressNextClick = false;
+
+const rng = new SeededRNG(Date.now());
+
+if (worldCrimes.length === 0 && progress.crimeWaves > 0) {
+  spawnCrimeWave(false);
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function isCardUnlocked(card: CardDef): boolean {
+  return card.rarity === 'regular' || progress.unlockedCards.includes(card.id);
+}
+
+function spawnCrimeWave(consumeItem = true): void {
+  if (consumeItem) {
+    if (progress.crimeWaves <= 0) return;
+    progress.crimeWaves -= 1;
+  }
+  const rolled = rollCrimeWaveVillains(rng);
+  for (const v of rolled) {
+    worldCrimes.push({
+      uid: `crime_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      villainId: v.id,
+      source: 'crime_wave',
+      expiresAtLabel: '24h',
+    });
+  }
+  saveProgress(progress);
+  saveWorldCrimes(worldCrimes);
+}
+
+function spawnHenchman(): void {
+  if (progress.henchmen <= 0) return;
+  progress.henchmen -= 1;
+  const v = rollHenchmanVillain(rng);
+  worldCrimes.push({
+    uid: `crime_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    villainId: v.id,
+    source: 'henchman',
+    expiresAtLabel: '24h',
+  });
+  saveProgress(progress);
+  saveWorldCrimes(worldCrimes);
+}
+
+function spawnEventVillain(itemId: string): void {
+  const count = progress.eventSummons[itemId] ?? 0;
+  const item = EVENT_SUMMON_ITEMS.find((i) => i.id === itemId);
+  if (!item || count <= 0) return;
+  progress.eventSummons[itemId] = count - 1;
+  worldCrimes.push({
+    uid: `crime_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    villainId: item.villainId,
+    source: item.villainId === 'hr_geiger' ? 'geiger' : 'event_summon',
+    expiresAtLabel: '24h',
+  });
+  saveProgress(progress);
+  saveWorldCrimes(worldCrimes);
+}
+
+function startCrimeFight(crimeUid: string): void {
+  const crime = worldCrimes.find((c) => c.uid === crimeUid);
+  if (!crime) return;
+  battle = createBattleState(crime.villainId, equippedDeck, progress, crime.uid, rng);
+  battleDrawerOpen = false;
+  currentView = 'battle';
+  renderApp();
+}
+
+function renderHeader(): string {
+  const rank = getPlayerXpRank(progress.xp);
+  return `
+    <header class="gt-dialog gt-header">
+      <div class="brand">
+        <h1>GT CRIMEFIGHTING</h1>
+      </div>
+
+      <div class="hud-stats">
+        <span class="stat-pill">${progress.gems} GEMS</span>
+        <span class="stat-pill">${progress.xp} XP · ${escapeHtml(rank)}</span>
+        <span class="stat-pill">${progress.wins} WINS</span>
+        <span class="fps-badge" id="fps-badge">${currentFps} FPS</span>
+        <button class="btn btn-sm" id="btn-sfx" aria-pressed="${!sfx.muted}">${!sfx.muted ? 'SFX: ON' : 'SFX: OFF'}</button>
+      </div>
+    </header>
+  `;
+}
+
+function renderTaskbar(): string {
+  const tabs: { id: GameView; label: string }[] = [
+    { id: 'world', label: `WORLD (${worldCrimes.length})` },
+    { id: 'deck', label: 'DECK & GEAR' },
+    { id: 'shop', label: 'SHOP' },
+    { id: 'codex', label: 'CODEX' },
+  ];
+  return `
+    <footer class="gt-taskbar" aria-label="Command taskbar">
+      <div class="taskbar-left">
+        <span class="taskbar-brand">TASKBAR</span>
+        <div class="taskbar-dock" role="tablist" aria-label="Main navigation">
+          <div class="taskbar-indicator" id="taskbar-indicator"></div>
+          ${tabs
+            .map(
+              (t) =>
+                `<button class="taskbar-tab ${currentView === t.id ? 'active' : ''}" role="tab" aria-selected="${currentView === t.id}" data-nav="${t.id}">${t.label}</button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="taskbar-right">
+        <span class="stat-pill">WAVES: ${progress.crimeWaves}</span>
+        <span class="stat-pill">HENCHMEN: ${progress.henchmen}</span>
+        <button class="btn btn-primary btn-sm" data-nav="world">PLAY</button>
+      </div>
+    </footer>
+  `;
+}
+
+function renderWorldView(): string {
+  const playerHpBonus = progress.equippedPlayerHpGear ? 2 : 0;
+  const villainDebuff = progress.equippedVillainDebuffGear ? 2 : 0;
+  const ownedSummons = EVENT_SUMMON_ITEMS.filter((i) => (progress.eventSummons[i.id] ?? 0) > 0);
+
+  return `
+    <main class="view-panel view-animate">
+      <section class="gt-dialog loadout-strip">
+        <div class="loadout-items">
+          <span class="stat-pill">HERO LIFE: ${10 + playerHpBonus}</span>
+          ${villainDebuff ? `<span class="stat-pill">VILLAIN -2 LIFE</span>` : ''}
+          ${equippedDeck
+            .map((id) => {
+              const c = getCardById(id);
+              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${escapeHtml(c.name)}</span>`;
+            })
+            .join('')}
+        </div>
+        <button class="btn btn-sm" data-nav="deck">EDIT HAND & GEAR</button>
+      </section>
+
+      <section class="gt-dialog view-panel">
+        <div class="section-bar">
+          <h2>CRIMES IN PROGRESS (${worldCrimes.length})</h2>
+          <div class="action-row">
+            <button class="btn btn-primary btn-sm" id="btn-use-crime-wave" ${progress.crimeWaves <= 0 ? 'disabled' : ''}>
+              USE CRIME WAVE (${progress.crimeWaves})
+            </button>
+            <button class="btn btn-sm" id="btn-use-henchman" ${progress.henchmen <= 0 ? 'disabled' : ''}>
+              USE HENCHMAN (${progress.henchmen})
+            </button>
+            ${ownedSummons
+              .map(
+                (s) =>
+                  `<button class="btn btn-sm" data-summon="${s.id}">SUMMON ${escapeHtml(s.name.toUpperCase())} (${progress.eventSummons[s.id]})</button>`,
+              )
+              .join('')}
+          </div>
+        </div>
+
+        ${
+          worldCrimes.length === 0
+            ? `<div class="codex-box">
+                <h3>No Active Villains in World</h3>
+                <p class="muted">Use a <strong>Crime Wave</strong> (spawns 4 villains), a <strong>Henchman</strong> (spawns 1), or visit the <strong>SHOP</strong> to get more.</p>
+              </div>`
+            : `<div class="crime-grid">
+                ${worldCrimes
+                  .map((crime) => {
+                    const v = getVillainById(crime.villainId);
+                    const effectiveHp = Math.max(4, v.maxHp - villainDebuff);
+                    const handPreview =
+                      v.hand === 'random5'
+                        ? `<span class="mini-card-tag">5 Random Cards</span>`
+                        : v.hand
+                            .map((id) => {
+                              const c = getCardById(id);
+                              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${escapeHtml(c.name)}</span>`;
+                            })
+                            .join('');
+                    return `
+                      <article class="crime-card">
+                        <div class="crime-card-head">
+                          <h3 class="crime-card-title">${escapeHtml(v.name)}</h3>
+                          <span class="tier-pill">${v.tier} · ${effectiveHp} HP</span>
+                        </div>
+                        <div class="crime-hand-list">${handPreview}</div>
+                        <p class="muted">${escapeHtml(v.strategyHint)}</p>
+                        <button class="btn btn-primary btn-sm" data-fight="${crime.uid}">FIGHT VILLAIN</button>
+                      </article>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+        }
+      </section>
+    </main>
+  `;
+}
+
+function renderDeckView(): string {
+  const subTabs: { id: DeckSubTab; label: string }[] = [
+    { id: 'fire', label: 'FIRE' },
+    { id: 'ice', label: 'ICE' },
+    { id: 'muscle', label: 'MUSCLE' },
+    { id: 'lightning', label: 'LIGHTNING' },
+    { id: 'rare', label: 'RARE (9)' },
+    { id: 'cosmic', label: 'COSMIC (5)' },
+    { id: 'gear', label: `GEAR (${progress.unlockedGear.length})` },
+  ];
+
+  const filteredCards = CARD_CATALOG.filter((c) => {
+    if (deckSubTab === 'rare') return c.rarity === 'rare';
+    if (deckSubTab === 'cosmic') return c.rarity === 'cosmic';
+    return c.rarity === 'regular' && c.element === deckSubTab;
+  });
+
+  return `
+    <main class="view-panel view-animate">
+      <section class="gt-dialog view-panel">
+        <div class="section-bar">
+          <div>
+            <h2>5-CARD HAND & GEAR</h2>
+            <p class="muted">Select a slot on the left, then pick a card on the right. Read card INFO here—it is hidden in battle!</p>
+          </div>
+          <div class="action-row">
+            ${DECK_PRESETS.map(
+              (p) => `<button class="btn btn-sm" data-preset="${p.id}">${escapeHtml(p.name)}</button>`,
+            ).join('')}
+          </div>
+        </div>
+
+        <div class="deck-layout">
+          <div class="deck-sidebar">
+            ${equippedDeck
+              .map((cardId, idx) => {
+                const c = getCardById(cardId);
+                const meta = ELEMENTS[c.element];
+                return `
+                  <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}">
+                    <span class="slot-num">${idx + 1}</span>
+                    <div>
+                      <div class="slot-name">${escapeHtml(c.name)}</div>
+                      <div class="slot-meta">${meta.label} · ${c.isPassive ? 'PASSIVE' : `CD ${c.cooldown}`}</div>
+                    </div>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="armory-panel">
+            <div class="sub-tabs">
+              ${subTabs
+                .map(
+                  (t) =>
+                    `<button class="sub-tab ${deckSubTab === t.id ? 'active' : ''}" data-deck-tab="${t.id}">${t.label}</button>`,
+                )
+                .join('')}
+            </div>
+
+            ${
+              deckSubTab === 'gear'
+                ? progress.unlockedGear.length === 0
+                  ? `<div class="codex-box">
+                      <h3>No Gear Owned</h3>
+                      <p class="muted">Visit the <strong>SHOP</strong> to buy Crown (+2 Life), Macho Mustache (-2 Villain Life), Super-Dragon Mask (+200 XP), or BBQ Bacon Burger (+100 Gems).</p>
+                    </div>`
+                  : `<div class="action-row" style="flex-direction:column; align-items:stretch;">
+                      ${progress.unlockedGear
+                        .map((gid) => {
+                          const g = GEAR_CATALOG.find((x) => x.id === gid);
+                          if (!g) return '';
+                          const equipped =
+                            progress.equippedPlayerHpGear === g.id ||
+                            progress.equippedVillainDebuffGear === g.id ||
+                            (g.slot === 'xp_mask' && progress.equippedMask) ||
+                            (g.slot === 'gem_burger' && progress.equippedBurger);
+                          return `
+                            <div class="gear-row">
+                              <div>
+                                <strong>${escapeHtml(g.name)}</strong>
+                                <div class="muted">${escapeHtml(g.description)}</div>
+                              </div>
+                              <button class="btn btn-sm ${equipped ? 'btn-primary' : ''}" data-toggle-gear="${g.id}">
+                                ${equipped ? 'EQUIPPED' : 'EQUIP'}
+                              </button>
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>`
+                : `<div class="armory-grid">
+                    ${filteredCards
+                      .map((card) => {
+                        const unlocked = isCardUnlocked(card);
+                        const meta = ELEMENTS[card.element];
+                        const inHand = equippedDeck.includes(card.id);
+                        const inOtherSlot = inHand && equippedDeck[selectedDeckSlot] !== card.id;
+                        const canSelect = unlocked && !inOtherSlot;
+                        return `
+                          <button class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
+                            data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
+                            <div class="armory-top">
+                              <span class="el-dot" style="background:${meta.color}">${meta.emoji}</span>
+                              <span class="armory-name">${escapeHtml(card.name)}</span>
+                              <span class="rarity-pill">${card.rarity}</span>
+                            </div>
+                            <div class="armory-desc">${escapeHtml(card.info)}</div>
+                            <div class="armory-meta">
+                              ${
+                                !unlocked
+                                  ? `LOCKED · Drop: ${escapeHtml(card.dropSource ?? 'Shop')}`
+                                  : inOtherSlot
+                                    ? 'ALREADY IN DECK (NO DUPLICATES)'
+                                    : card.isPassive
+                                      ? 'PASSIVE IN HAND'
+                                      : `RECHARGE: ${card.cooldown} TURN${card.cooldown > 1 ? 'S' : ''}`
+                              }
+                            </div>
+                          </button>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+            }
+          </div>
+        </div>
+      </section>
+    </main>
+  `;
+}
+
+function renderShopView(): string {
+  return `
+    <main class="view-panel view-animate">
+      <section class="gt-dialog view-panel">
+        <div class="section-bar">
+          <h2>CRIMEFIGHTING SHOP</h2>
+          <div class="sub-tabs">
+            <button class="sub-tab ${shopSubTab === 'items' ? 'active' : ''}" data-shop-tab="items">PACKS & SUMMONS</button>
+            <button class="sub-tab ${shopSubTab === 'gear' ? 'active' : ''}" data-shop-tab="gear">GEAR</button>
+          </div>
+        </div>
+
+        ${shopNotice ? `<div class="codex-box"><strong>${escapeHtml(shopNotice)}</strong></div>` : ''}
+
+        ${
+          shopSubTab === 'items'
+            ? `<div class="shop-grid">
+                <div class="shop-item">
+                  <div>
+                    <h3>Crime Wave</h3>
+                    <p class="muted">Calls 4 random villains into your world.</p>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-buy="crime_wave" ${progress.gems < 500 ? 'disabled' : ''}>BUY — 500 GEMS</button>
+                </div>
+
+                <div class="shop-item">
+                  <div>
+                    <h3>Henchman</h3>
+                    <p class="muted">Spawns 1 random villain in your world.</p>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-buy="henchman" ${progress.gems < 150 ? 'disabled' : ''}>BUY — 150 GEMS</button>
+                </div>
+
+                <div class="shop-item">
+                  <div>
+                    <h3>Crime Wave Pack</h3>
+                    <p class="muted">Includes 1 Crime Wave, 1 Henchman, and unlocks 1 random Rare/Cosmic card.</p>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-buy="crime_wave_pack" ${progress.gems < 5000 ? 'disabled' : ''}>BUY — 5,000 GEMS</button>
+                </div>
+
+                ${EVENT_SUMMON_ITEMS.map(
+                  (item) => `
+                    <div class="shop-item">
+                      <div>
+                        <h3>${escapeHtml(item.name)}</h3>
+                        <p class="muted">${escapeHtml(item.description)}</p>
+                      </div>
+                      <button class="btn btn-sm" data-buy-summon="${item.id}" ${progress.gems < item.costGems ? 'disabled' : ''}>
+                        BUY — ${item.costGems} GEMS (OWNED: ${progress.eventSummons[item.id] ?? 0})
+                      </button>
+                    </div>
+                  `,
+                ).join('')}
+              </div>`
+            : `<div class="shop-grid">
+                ${GEAR_CATALOG.map((g) => {
+                  const owned = progress.unlockedGear.includes(g.id);
+                  return `
+                    <div class="shop-item">
+                      <div>
+                        <h3>${escapeHtml(g.name)}</h3>
+                        <p class="muted">${escapeHtml(g.description)}</p>
+                      </div>
+                      <button class="btn btn-sm ${owned ? '' : 'btn-primary'}" data-buy-gear="${g.id}" ${owned || progress.gems < g.costGems ? 'disabled' : ''}>
+                        ${owned ? 'OWNED' : `BUY — ${g.costGems} GEMS`}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>`
+        }
+      </section>
+    </main>
+  `;
+}
+
+function renderCodexView(): string {
+  const filteredVillains =
+    villainFilter === 'ALL'
+      ? VILLAIN_CATALOG
+      : VILLAIN_CATALOG.filter((v) => v.tier === villainFilter);
+
+  return `
+    <main class="view-panel view-animate">
+      <section class="gt-dialog view-panel">
+        <div class="section-bar">
+          <h2>CRIMEFIGHTING CODEX</h2>
+          <div class="sub-tabs">
+            <button class="sub-tab ${codexSubTab === 'rules' ? 'active' : ''}" data-codex-tab="rules">RULES</button>
+            <button class="sub-tab ${codexSubTab === 'villains' ? 'active' : ''}" data-codex-tab="villains">VILLAINS (19)</button>
+            <button class="sub-tab ${codexSubTab === 'trophies' ? 'active' : ''}" data-codex-tab="trophies">TROPHIES (${progress.achievements.length}/${ACHIEVEMENTS.length})</button>
+          </div>
+        </div>
+
+        ${
+          codexSubTab === 'rules'
+            ? `<div class="codex-grid">
+                <div class="codex-box">
+                  <h3>Element Counter Cycle</h3>
+                  <ul class="codex-list">
+                    <li><strong style="color:${ELEMENTS.ice.color}">ICE</strong> beats <strong>FIRE</strong> (cancels Fire)</li>
+                    <li><strong style="color:${ELEMENTS.fire.color}">FIRE</strong> beats <strong>MUSCLE</strong> (cancels Muscle)</li>
+                    <li><strong style="color:${ELEMENTS.muscle.color}">MUSCLE</strong> beats <strong>LIGHTNING</strong> (cancels Lightning)</li>
+                    <li><strong style="color:${ELEMENTS.lightning.color}">LIGHTNING</strong> beats <strong>ICE</strong> (cancels Ice)</li>
+                    <li><strong style="color:${ELEMENTS.cosmic.color}">COSMIC</strong> cards are passive in hand</li>
+                  </ul>
+                </div>
+                <div class="codex-box">
+                  <h3>Key Battle Rules & Exceptions</h3>
+                  <ul class="codex-list">
+                    <li>Card <strong>INFO</strong> is hidden during battle—check cards in Deck first.</li>
+                    <li>Played cards are disabled for 1 turn (2 turns for Super Speed & Megawatt Pulse).</li>
+                    <li><strong>Frozen Mirror</strong> reflects Fire back; <strong>Overheat</strong> protects Fire from Ice.</li>
+                    <li><strong>Ice Barrier</strong> blocks next hit except Lightning; <strong>Pineapple Spear</strong> deals 1 dmg even if countered.</li>
+                  </ul>
+                </div>
+              </div>`
+            : codexSubTab === 'villains'
+              ? `<div class="sub-tabs">
+                  ${(['ALL', 'VILLAIN', 'MASTERMIND', 'SUPERVILLAIN', 'EVENT'] as VillainFilter[])
+                    .map(
+                      (tier) =>
+                        `<button class="sub-tab ${villainFilter === tier ? 'active' : ''}" data-v-filter="${tier}">${tier}</button>`,
+                    )
+                    .join('')}
+                </div>
+                <div class="crime-grid">
+                  ${filteredVillains
+                    .map(
+                      (v) => `
+                        <article class="crime-card">
+                          <div class="crime-card-head">
+                            <h3 class="crime-card-title">${escapeHtml(v.name)}</h3>
+                            <span class="tier-pill">${v.tier} · ${v.maxHp} HP</span>
+                          </div>
+                          <div class="muted">${v.xpReward} XP${v.rareDropCardId ? ` · Drop: ${escapeHtml(getCardById(v.rareDropCardId).name)}` : ''}${v.eventWeek ? ` · ${escapeHtml(v.eventWeek)}` : ''}</div>
+                          <div class="crime-hand-list">
+                            ${
+                              v.hand === 'random5'
+                                ? `<span class="mini-card-tag">5 Random Cards</span>`
+                                : v.hand.map((id) => `<span class="mini-card-tag">${escapeHtml(getCardById(id).name)}</span>`).join('')
+                            }
+                          </div>
+                          <p class="muted">${escapeHtml(v.strategyHint)}</p>
+                        </article>
+                      `,
+                    )
+                    .join('')}
+                </div>`
+              : `<div class="codex-box">
+                  <h3>Achievements (${progress.achievements.length}/${ACHIEVEMENTS.length})</h3>
+                  <div class="ach-grid">
+                    ${ACHIEVEMENTS.map((a) => {
+                      const done = progress.achievements.includes(a.id);
+                      return `
+                        <div class="ach-card ${done ? 'unlocked' : ''}">
+                          <strong>${done ? '✓ ' : ''}${escapeHtml(a.name)}</strong>
+                          <div class="muted">${escapeHtml(a.description)}</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                <div class="codex-box">
+                  <h3>Collected Cosmetics (${progress.cosmetics.length})</h3>
+                  <div class="crime-hand-list">
+                    ${
+                      progress.cosmetics.length === 0
+                        ? `<span class="muted">Defeat villains to collect superhero outfits, hair, and portraits.</span>`
+                        : progress.cosmetics.map((c) => `<span class="mini-card-tag">${escapeHtml(c)}</span>`).join('')
+                    }
+                  </div>
+                </div>`
+        }
+      </section>
+    </main>
+  `;
+}
+
+function renderBattleView(): string {
+  if (!battle) return '';
+  const playable = getPlayableSlots(battle.player, battle.villain);
+  const canPlayAny = playable.length > 0;
+
+  return `
+    <main class="battle-shell">
+      <div class="gt-dialog battle-topbar">
+        <div class="action-row">
+          <span class="stage-pill">${battle.villainTier}: ${escapeHtml(battle.villainName.toUpperCase())}</span>
+          <span class="stage-pill">TURN ${battle.turn}</span>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-sm" id="btn-toggle-drawer">${battleDrawerOpen ? 'HIDE LOG' : 'LOG & WHEEL'}</button>
+          <button class="btn btn-sm" id="btn-flee">RUN AWAY</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap" id="stage-wrap">
+        <canvas id="game-canvas" aria-label="Battle arena"></canvas>
+        <div class="arena-drop-banner">DROP CARD HERE TO PLAY</div>
+      </div>
+
+      <div class="gt-dialog latest-strip">${escapeHtml(battle.latestAction)}</div>
+
+      ${
+        battleDrawerOpen
+          ? `<div class="gt-dialog battle-drawer">
+              <div>
+                <strong>ELEMENT CYCLE</strong>
+                <div class="muted">ICE &gt; FIRE &gt; MUSCLE &gt; LIGHTNING &gt; ICE</div>
+              </div>
+              <div class="log-box">
+                ${battle.log.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}
+              </div>
+            </div>`
+          : ''
+      }
+
+      <section class="gt-dialog battle-hand-wrap">
+        <div class="battle-notice">
+          <span>CHOOSE A CARD (KEYS 1–5) · CARD INFO HIDDEN DURING BATTLE</span>
+          ${
+            !canPlayAny && battle.phase === 'fighting'
+              ? `<button class="btn btn-primary btn-sm" id="btn-pass-turn">PASS TURN (NO PLAYABLE CARDS)</button>`
+              : ''
+          }
+        </div>
+        <div class="battle-hand-grid">
+          ${battle.player.hand
+            .map((cardId, idx) => {
+              const card = getCardById(cardId);
+              const meta = ELEMENTS[card.element];
+              const check = isSlotPlayable(battle!.player, battle!.villain, idx);
+              return `
+                <button class="deck-card ${check.playable ? '' : 'disabled'}"
+                  style="--el-color:${meta.color}"
+                  data-play-slot="${idx}"
+                  ${check.playable && battle!.phase === 'fighting' ? '' : 'disabled'}>
+                  <div class="card-top">
+                    <span class="card-key">${idx + 1}</span>
+                    <span>${meta.label}</span>
+                    <span>${check.playable ? 'READY' : escapeHtml(check.reason ?? 'LOCKED')}</span>
+                  </div>
+                  <div class="card-name">${escapeHtml(card.name)}</div>
+                  <div class="card-desc">${card.isPassive ? 'PASSIVE COSMIC' : card.rarity.toUpperCase()}</div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+    </main>
+    ${battle.summary ? renderSummaryModal() : ''}
+  `;
+}
+
+function renderSummaryModal(): string {
+  if (!battle?.summary) return '';
+  const s = battle.summary;
+  const title =
+    s.outcome === 'victory'
+      ? `VICTORY! ${escapeHtml(s.villainName.toUpperCase())} DEFEATED!`
+      : s.outcome === 'fled'
+        ? 'RAN AWAY'
+        : 'DEFEATED!';
+  return `
+    <div class="modal-backdrop">
+      <div class="gt-dialog modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-summary-title">
+        <h2 id="modal-summary-title">${title}</h2>
+        <p class="summary-sub">${s.villainTier} · ${s.turns} Turns</p>
+        <div class="summary-grid">
+          ${
+            s.outcome === 'victory'
+              ? `<div><strong>XP Gained:</strong> +${s.xpGained} XP</div>
+                 <div><strong>Gems Gained:</strong> +${s.gemsGained} Gems</div>
+                 <div><strong>Drops:</strong> ${s.drops.length > 0 ? s.drops.map(escapeHtml).join(', ') : 'None'}</div>
+                 ${
+                   s.newAchievements.length > 0
+                     ? `<div><strong>New Achievements:</strong> ${s.newAchievements.map(escapeHtml).join(', ')}</div>`
+                     : ''
+                 }`
+              : `<div>Your Hero reached 0 Life or fled the fight. Adjust your 5-card hand or gear and try again!</div>`
+          }
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" id="btn-finish-battle">RETURN TO WORLD</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+let resizeObserver: ResizeObserver | null = null;
+let canvasEl: HTMLCanvasElement | null = null;
+let canvasCtx: CanvasRenderingContext2D | null = null;
+let viewW = 1100;
+let viewH = 340;
+
+function attachCanvas(): void {
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
+  canvasEl = document.querySelector<HTMLCanvasElement>('#game-canvas');
+  if (!canvasEl) {
+    canvasCtx = null;
+    return;
+  }
+  canvasCtx = canvasEl.getContext('2d');
+  const wrap = canvasEl.parentElement;
+  if (!wrap) return;
+
+  const syncSize = () => {
+    if (!canvasEl || !wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    viewW = Math.max(320, Math.floor(rect.width));
+    viewH = Math.max(180, Math.floor(rect.height));
+    const dpr = window.devicePixelRatio || 1;
+    canvasEl.width = Math.floor(viewW * dpr);
+    canvasEl.height = Math.floor(viewH * dpr);
+    if (canvasCtx) {
+      canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  };
+
+  syncSize();
+  resizeObserver = new ResizeObserver(syncSize);
+  resizeObserver.observe(wrap);
+}
+
+function wireEvents(): void {
+  document.querySelectorAll<HTMLElement>('[data-nav]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const target = el.dataset.nav as GameView;
+      if (target) {
+        currentView = target;
+        shopNotice = '';
+        renderApp();
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-deck-tab]').forEach((el) => {
+    el.addEventListener('click', () => {
+      deckSubTab = (el.dataset.deckTab as DeckSubTab) ?? 'fire';
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-shop-tab]').forEach((el) => {
+    el.addEventListener('click', () => {
+      shopSubTab = (el.dataset.shopTab as ShopSubTab) ?? 'items';
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-codex-tab]').forEach((el) => {
+    el.addEventListener('click', () => {
+      codexSubTab = (el.dataset.codexTab as CodexSubTab) ?? 'rules';
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-v-filter]').forEach((el) => {
+    el.addEventListener('click', () => {
+      villainFilter = (el.dataset.vFilter as VillainFilter) ?? 'ALL';
+      renderApp();
+    });
+  });
+
+  document.querySelector('#btn-sfx')?.addEventListener('click', () => {
+    sfx.muted = !sfx.muted;
+    renderApp();
+  });
+
+  document.querySelector('#btn-use-crime-wave')?.addEventListener('click', () => {
+    spawnCrimeWave(true);
+    sfx.playCombo();
+    renderApp();
+  });
+
+  document.querySelector('#btn-use-henchman')?.addEventListener('click', () => {
+    spawnHenchman();
+    sfx.playHit(false);
+    renderApp();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-summon]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (el.dataset.summon) {
+        spawnEventVillain(el.dataset.summon);
+        sfx.playCombo();
+        renderApp();
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-fight]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (el.dataset.fight) startCrimeFight(el.dataset.fight);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-toggle-gear]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const gid = el.dataset.toggleGear;
+      const g = GEAR_CATALOG.find((x) => x.id === gid);
+      if (!g) return;
+      if (g.slot === 'player_hp') {
+        progress.equippedPlayerHpGear = progress.equippedPlayerHpGear === g.id ? null : g.id;
+      } else if (g.slot === 'villain_debuff') {
+        progress.equippedVillainDebuffGear =
+          progress.equippedVillainDebuffGear === g.id ? null : g.id;
+      } else if (g.slot === 'xp_mask') {
+        progress.equippedMask = !progress.equippedMask;
+      } else if (g.slot === 'gem_burger') {
+        progress.equippedBurger = !progress.equippedBurger;
+      }
+      saveProgress(progress);
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-slot]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (suppressNextClick) return;
+      selectedDeckSlot = Number(el.dataset.slot ?? 0);
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-armory-card]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (suppressNextClick) return;
+      const id = el.dataset.armoryCard;
+      if (!id) return;
+      if (equippedDeck.some((cid, idx) => cid === id && idx !== selectedDeckSlot)) return;
+      equippedDeck[selectedDeckSlot] = id;
+      saveEquippedDeck(equippedDeck);
+      selectedDeckSlot = (selectedDeckSlot + 1) % 5;
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-preset]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const preset = DECK_PRESETS.find((p) => p.id === el.dataset.preset);
+      if (!preset) return;
+      equippedDeck = [...preset.hand] as [string, string, string, string, string];
+      saveEquippedDeck(equippedDeck);
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-buy]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const what = el.dataset.buy;
+      if (what === 'crime_wave' && progress.gems >= 500) {
+        progress.gems -= 500;
+        progress.crimeWaves += 1;
+        shopNotice = 'Purchased Crime Wave! Use it in the WORLD tab.';
+      } else if (what === 'henchman' && progress.gems >= 150) {
+        progress.gems -= 150;
+        progress.henchmen += 1;
+        shopNotice = 'Purchased Henchman! Use it in the WORLD tab.';
+      } else if (what === 'crime_wave_pack' && progress.gems >= 5000) {
+        progress.gems -= 5000;
+        progress.crimeWaves += 1;
+        progress.henchmen += 1;
+        const locked = CARD_CATALOG.filter((c) => !isCardUnlocked(c));
+        if (locked.length > 0) {
+          const reward = rng.pick(locked);
+          progress.unlockedCards.push(reward.id);
+          shopNotice = `Crime Wave Pack opened! +1 Crime Wave, +1 Henchman, unlocked ${reward.name}!`;
+        } else {
+          progress.gems += 1000;
+          shopNotice = 'Crime Wave Pack opened! All Rare/Cosmic cards owned (+1000 Gem rebate).';
+        }
+      }
+      saveProgress(progress);
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-buy-summon]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const item = EVENT_SUMMON_ITEMS.find((i) => i.id === el.dataset.buySummon);
+      if (!item || progress.gems < item.costGems) return;
+      progress.gems -= item.costGems;
+      progress.eventSummons[item.id] = (progress.eventSummons[item.id] ?? 0) + 1;
+      shopNotice = `Purchased ${item.name}! Summon them in the WORLD tab.`;
+      saveProgress(progress);
+      renderApp();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-buy-gear]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const g = GEAR_CATALOG.find((x) => x.id === el.dataset.buyGear);
+      if (!g || progress.gems < g.costGems || progress.unlockedGear.includes(g.id)) return;
+      progress.gems -= g.costGems;
+      progress.unlockedGear.push(g.id);
+      shopNotice = `Purchased ${g.name}! Equip it in DECK & GEAR.`;
+      saveProgress(progress);
+      renderApp();
+    });
+  });
+
+  document.querySelector('#btn-toggle-drawer')?.addEventListener('click', () => {
+    battleDrawerOpen = !battleDrawerOpen;
+    renderApp();
+  });
+
+  document.querySelector('#btn-flee')?.addEventListener('click', () => {
+    if (!battle) return;
+    fleeBattle(battle);
+    renderApp();
+  });
+
+  document.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
+    if (!battle || battle.phase !== 'fighting') return;
+    playTurn(battle, -1, progress, rng);
+    saveProgress(progress);
+    renderApp();
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-play-slot]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (suppressNextClick || !battle || battle.phase !== 'fighting') return;
+      const slot = Number(el.dataset.playSlot);
+      if (!Number.isNaN(slot)) {
+        playTurn(battle, slot, progress, rng);
+        saveProgress(progress);
+        renderApp();
+      }
+    });
+  });
+
+  document.querySelector('#btn-finish-battle')?.addEventListener('click', () => {
+    if (battle?.summary?.outcome === 'victory' && battle.crimeUid) {
+      worldCrimes = worldCrimes.filter((c) => c.uid !== battle!.crimeUid);
+      saveWorldCrimes(worldCrimes);
+    }
+    saveProgress(progress);
+    battle = null;
+    currentView = 'world';
+    renderApp();
+  });
+}
+
+function renderApp(): void {
+  if (!app) return;
+  if (currentView === 'battle' && battle) {
+    app.innerHTML = renderBattleView();
+    attachCanvas();
+  } else {
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+      resizeObserver = null;
+    }
+    canvasEl = null;
+    canvasCtx = null;
+
+    let body = '';
+    if (currentView === 'world') body = renderWorldView();
+    else if (currentView === 'deck') body = renderDeckView();
+    else if (currentView === 'shop') body = renderShopView();
+    else body = renderCodexView();
+
+    app.innerHTML = renderHeader() + body + renderTaskbar();
+  }
+  syncTaskbarIndicator();
+  wireEvents();
+  wireDragAndDrop();
+}
+
+function syncTaskbarIndicator(): void {
+  const indicator = document.querySelector<HTMLElement>('#taskbar-indicator');
+  const activeTab = document.querySelector<HTMLElement>('.taskbar-tab.active');
+  if (!indicator || !activeTab) return;
+  const x = activeTab.offsetLeft - 3;
+  indicator.style.width = `${activeTab.offsetWidth}px`;
+  indicator.style.transform = `translate3d(${x}px, 0, 0)`;
+}
+
+function wireDragAndDrop(): void {
+  const markDragEnded = () => {
+    suppressNextClick = true;
+    setTimeout(() => {
+      suppressNextClick = false;
+    }, 40);
+  };
+
+  if (currentView === 'deck') {
+    const slotEls = Array.from(document.querySelectorAll<HTMLElement>('[data-slot]'));
+
+    const handleDeckDrop = (
+      targetSlot: HTMLElement,
+      payload: { type: 'armory'; cardId: string } | { type: 'slot'; fromIdx: number },
+    ) => {
+      const toIdx = Number(targetSlot.dataset.slot ?? -1);
+      if (toIdx < 0 || toIdx > 4) return;
+      if (payload.type === 'armory') {
+        if (equippedDeck.some((cid, idx) => cid === payload.cardId && idx !== toIdx)) return;
+        equippedDeck[toIdx] = payload.cardId;
+      } else if (payload.fromIdx !== toIdx) {
+        const tmp = equippedDeck[toIdx];
+        equippedDeck[toIdx] = equippedDeck[payload.fromIdx];
+        equippedDeck[payload.fromIdx] = tmp;
+      }
+      selectedDeckSlot = toIdx;
+      saveEquippedDeck(equippedDeck);
+      renderApp();
+    };
+
+    document.querySelectorAll<HTMLElement>('[data-armory-card]').forEach((el) => {
+      const cardId = el.dataset.armoryCard;
+      if (!cardId) return;
+      const card = getCardById(cardId);
+      attachPointerDrag({
+        element: el,
+        ghostTitle: card.name,
+        ghostMeta: `${ELEMENTS[card.element].label} · ${card.rarity.toUpperCase()}`,
+        targets: slotEls,
+        payload: { type: 'armory', cardId },
+        onDragEnd: markDragEnded,
+        onDrop: handleDeckDrop,
+      });
+    });
+
+    slotEls.forEach((el) => {
+      const idx = Number(el.dataset.slot ?? -1);
+      if (idx < 0 || idx > 4) return;
+      const card = getCardById(equippedDeck[idx]);
+      attachPointerDrag({
+        element: el,
+        ghostTitle: card.name,
+        ghostMeta: `${ELEMENTS[card.element].label} · SLOT ${idx + 1}`,
+        targets: slotEls,
+        payload: { type: 'slot', fromIdx: idx },
+        onDragEnd: markDragEnded,
+        onDrop: handleDeckDrop,
+      });
+    });
+  }
+
+  if (currentView === 'battle' && battle && battle.phase === 'fighting') {
+    const stageWrap = document.querySelector<HTMLElement>('#stage-wrap');
+    if (!stageWrap) return;
+
+    document.querySelectorAll<HTMLElement>('[data-play-slot]').forEach((el) => {
+      const slot = Number(el.dataset.playSlot ?? -1);
+      if (slot < 0 || !isSlotPlayable(battle!.player, battle!.villain, slot).playable) return;
+      const card = getCardById(battle!.player.hand[slot]);
+      attachPointerDrag({
+        element: el,
+        ghostTitle: card.name,
+        ghostMeta: ELEMENTS[card.element].label,
+        targets: [stageWrap],
+        payload: slot,
+        onDragEnd: markDragEnded,
+        onDrop: (_target, playedSlot) => {
+          if (battle && battle.phase === 'fighting') {
+            playTurn(battle, playedSlot, progress, rng);
+            saveProgress(progress);
+            renderApp();
+          }
+        },
+      });
+    });
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (currentView !== 'battle' || !battle || battle.phase !== 'fighting') return;
+  const idx = Number(e.key) - 1;
+  if (idx >= 0 && idx <= 4) {
+    if (isSlotPlayable(battle.player, battle.villain, idx).playable) {
+      playTurn(battle, idx, progress, rng);
+      saveProgress(progress);
+      renderApp();
+    }
+  }
+});
+
+let lastTs = performance.now();
+let fpsFrames = 0;
+let fpsLastSample = performance.now();
+
+function loop(ts: number): void {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  fpsFrames += 1;
+  if (ts - fpsLastSample >= 500) {
+    currentFps = Math.round((fpsFrames * 1000) / (ts - fpsLastSample));
+    fpsFrames = 0;
+    fpsLastSample = ts;
+    const badge = document.querySelector<HTMLElement>('#fps-badge');
+    if (badge) badge.textContent = `${currentFps} FPS`;
+  }
+
+  if (currentView === 'battle' && battle && canvasCtx) {
+    stepBattleAnimations(battle, dt);
+    renderBattleCanvas(canvasCtx, battle, viewW, viewH);
+  }
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', syncTaskbarIndicator);
+
+renderApp();
+requestAnimationFrame(loop);

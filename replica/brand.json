@@ -1,0 +1,24 @@
+{
+  "name": "Blockwatch: Crime Clash",
+  "avoid": [
+    "Growtopia",
+    "The Firebug",
+    "Jimmy Snow",
+    "Big Bertha",
+    "Shockinator",
+    "Ms. Terry",
+    "Dr. Destructo",
+    "Almighty Seth",
+    "Frozen Mirror",
+    "Flame On!",
+    "Shocking Fist"
+  ],
+  "domains": [
+    "growtopiagame.com",
+    "growtopia.fandom.com"
+  ],
+  "colors": [
+    "#141624",
+    "#1e2236"
+  ]
+}

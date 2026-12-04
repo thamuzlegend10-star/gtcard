@@ -1,0 +1,23 @@
+:root {
+  --color-bg: #132a3a;
+  --color-surface: #1d4b66;
+  --color-surface-inset: #123044;
+  --color-border: #d8eef8;
+  --color-border-input: #96cbe6;
+  --color-ink: #0e1d28;
+  --color-text: #fff9e8;
+  --color-text-muted: #c8e4f4;
+  --color-accent: #ffbe2e;
+  --color-on-accent: #14222e;
+  --color-danger: #ffa8a8;
+  --color-success: #6ee787;
+
+  /* Elemental card roles (high-contrast clean-room palette) */
+  --el-fire: #e03131;
+  --el-muscle: #2f9e44;
+  --el-lightning: #f59f00;
+  --el-ice: #1098ad;
+  --el-cosmic: #7950f2;
+
+  --font-pixel: 'Rubik', 'Century Gothic', system-ui, sans-serif;
+}

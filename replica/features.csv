@@ -1,0 +1,27 @@
+feature,area,priority,original,clone,notes
+5-Card Superpower Deck loadout before battle,deck,must,yes,yes,Starter presets + custom 5-card swap in S01
+4-Element RPS loop (Fire > Muscle > Lightning > Ice > Fire),combat,must,yes,yes,Core counter math in elements.ts
+5th Element Cosmic Passive cards active in hand,combat,must,yes,yes,Nova Retaliate / Astral Mend / Starlight Ward in Slot 5
+Per-card Cooldown system preventing infinite 1-card spam,combat,must,yes,yes,1-2 turn cooldown badges on cards
+Distinct card effects (Reflect / Burn / Freeze / Crush / Heal),combat,must,yes,yes,Prism Mirror / Blaze Guard / Permafrost / Iron Crusher / Second Wind
+Tiered Criminal Gauntlet (Villain 8 HP -> Mastermind 10 HP -> Supervillain 13 HP),progression,must,yes,yes,3-stage seeded progression in villains.ts
+Retro GT-style battle dialog frame over pixel world backdrop,ui,must,yes,yes,Teal-blue beveled panel + pixel sprites + sky/dirt tiles
+Hero & Villain segmented HP bars and status effect badges,ui,must,yes,yes,Ignite / Frozen / Weak / Overheat / Surge chips
+Scrollable Combat Turn Log narrating each turn,ui,must,yes,yes,Shows player card vs villain move & exact outcome
+Forfeit / Give Up control inside battle dialog,ui,must,yes,yes,GIVE UP button exits to run summary
+Keyboard accessible controls and visible focus rings,a11y,must,no,yes,Keys 1-4 play cards + Escape closes modals + focus rings
+WCAG AA contrast across all UI text and dialog surfaces,a11y,must,no,yes,Verified by contrast.py (13/13 pairs pass AA/AAA)
+Playable on desktop (1440x900) and mobile (390x844) without overflow,responsive,must,yes,yes,Responsive grid breakpoints at 820px
+In-game Villain pattern clue & card tooltip (no external Wiki needed),ux-fix,must,no,yes,Entrepreneur fix #1: Villain speech bubble + seen pattern history
+Card-Shatter Crystal Fusion mechanic (played cards leave fusible crystals),combat,should,no,yes,Played cards leave fusible Shards for Dual Combos
+Between-stage Card Draft / Upgrade reward screen,progression,should,yes,yes,S03 draft modal picks 1 of 3 rare cards after Stage 1 & 2
+Synthesized retro SFX with mute toggle,audio,should,yes,yes,Web Audio API SFX in audio.ts
+Daily Seeded Gauntlet + Shareable Emoji Summary,async,should,no,yes,Deterministic daily seed + Copy Run Summary
+Random Seed / Endless practice mode,async,should,no,yes,Instant replayability
+Fallback Pass / Basic Strike when all active cards are on cooldown,combat,should,yes,yes,BASIC JAB (0 CD) unlocks automatically when 4 slots are on CD
+Local Best Score & Daily Streak persistence,storage,could,no,yes,Stored in localStorage via storage.ts
+Screen shake & pixel hit particles on counter hits,juice,could,yes,yes,Tactile impact feedback on Canvas
+Elemental Wheel quick reference inside battle,ux-fix,could,no,yes,Counter Wheel panel right next to Combat Turn Log
+Gem Store & 5000-Gem Crime Wave Pack economy,monetization,could,yes,skip,Out of scope: no virtual currency store or paywall
+24-hour open-world NPC griefing/spawning,multiplayer,could,yes,skip,Out of scope: MMO world persistence
+Original Growtopia copyrighted art/trademarks,brand,must,yes,skip,Clean-room sprites and brand identity required
