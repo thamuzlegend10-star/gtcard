@@ -11,16 +11,22 @@ A turn-based Superpower Card battle web game inspired by Growtopia Crimefighting
 
 ## Getting Started
 
-```bash
-npm install
-npm run dev
-```
+Just open `index.html` in your browser (double-click it). No server, install, or build step is needed. The same files work on GitHub Pages.
 
-Open the local URL printed by Vite (typically `http://localhost:5173/`).
+The game runs from a prebuilt bundle (`game.js` + `game.css`) that is committed to the repo. The readable TypeScript source lives in `src/`.
+
+## Developing
+
+After editing anything in `src/`, rebuild the bundle and commit the updated `game.js` / `game.css`:
+
+```bash
+npm run build      # one-off rebuild (uses Bun: https://bun.sh)
+npm run watch      # rebuild automatically on every change
+npm run typecheck  # TypeScript type checking (needs `npm install`)
+```
 
 ## Scripts
 
-- `npm run dev` — Start the Vite development server
+- `npm run build` — Bundle `src/main.ts` + `src/style.css` into `game.js` / `game.css`
+- `npm run watch` — Same, but rebuilds on file changes
 - `npm run typecheck` — Run TypeScript type checking (`tsc --noEmit`)
-- `npm run build` — Type check and build production bundle to `dist/`
-- `npm run preview` — Preview the production build locally

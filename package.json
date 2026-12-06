@@ -4,10 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "bun build src/main.ts --outdir=. --entry-naming=game.[ext] --format=iife --target=browser --minify",
+    "watch": "bun build src/main.ts --outdir=. --entry-naming=game.[ext] --format=iife --target=browser --minify --watch",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
