@@ -220,7 +220,7 @@ function renderWorldView(): string {
 
         ${
           worldCrimes.length === 0
-            ? `<div class="codex-box">
+            ? `<div class="codex-box crime-empty">
                 <h3>No Active Villains in World</h3>
                 <p class="muted">Use a <strong>Crime Wave</strong> (spawns 4 villains), a <strong>Henchman</strong> (spawns 1), or visit the <strong>SHOP</strong> to get more.</p>
               </div>`

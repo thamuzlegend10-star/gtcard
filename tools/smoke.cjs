@@ -112,6 +112,25 @@ const checks = {
     await page.context().close();
   },
 
+  async 'long-names-fit'() {
+    for (const [w, h] of [[1280, 800], [390, 844]]) {
+      const page = await openGame(w, h);
+      const res = await page.evaluate(() => {
+        const long = 'Supercalifragilisticexpialidocious-Overlord of Everything Ever';
+        const bad = [];
+        document.querySelectorAll('.crime-card').forEach((card, i) => {
+          card.querySelector('.crime-card-title').textContent = long;
+          card.querySelectorAll('.mini-card-tag').forEach((t) => (t.textContent = long));
+          if (card.scrollWidth > card.clientWidth + 1) bad.push(`card ${i}`);
+        });
+        return { n: document.querySelectorAll('.crime-card').length, bad };
+      });
+      assert(res.n > 0, 'no crime cards to test');
+      assert(res.bad.length === 0, `${w}px: overflow in ${res.bad.join(', ')}`);
+      await page.context().close();
+    }
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());
