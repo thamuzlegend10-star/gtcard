@@ -1063,72 +1063,51 @@ h1, h2, h3, p {
   gap: 4px;
 }
 
-@media (max-width: 860px) {
-  .deck-layout,
-  .codex-grid,
-  .battle-drawer {
-    grid-template-columns: 1fr;
-  }
-
-  .battle-hand-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 /* =========================================================================
    GPU-Accelerated Slide Animations, Drag & Tactical Taskbar (High-FPS)
    ========================================================================= */
-@keyframes slideInView {
+/* Entrance motion. Keyframes declare only `from`, so each element animates toward its own
+   real styles (tilt, fan, hover) and nothing is held after the animation ends. */
+@keyframes pop {
   from {
     opacity: 0;
-    transform: translate3d(14px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+    translate: 0 10px;
   }
 }
 
-@keyframes slideInCard {
+@keyframes view-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes modalSlideUp {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    translate: 14px 0;
   }
 }
 
 .view-animate {
-  animation: slideInView 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: view-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .modal-card {
-  animation: modalSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .crime-card,
 .armory-card,
 .shop-item,
 .deck-card {
-  animation: slideInCard 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
+  animation: pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
   touch-action: none;
 }
+
+.crime-card:nth-child(1), .armory-card:nth-child(1), .shop-item:nth-child(1), .deck-card:nth-child(1) { --i: 0; }
+.crime-card:nth-child(2), .armory-card:nth-child(2), .shop-item:nth-child(2), .deck-card:nth-child(2) { --i: 1; }
+.crime-card:nth-child(3), .armory-card:nth-child(3), .shop-item:nth-child(3), .deck-card:nth-child(3) { --i: 2; }
+.crime-card:nth-child(4), .armory-card:nth-child(4), .shop-item:nth-child(4), .deck-card:nth-child(4) { --i: 3; }
+.crime-card:nth-child(5), .armory-card:nth-child(5), .shop-item:nth-child(5), .deck-card:nth-child(5) { --i: 4; }
+.crime-card:nth-child(6), .armory-card:nth-child(6), .shop-item:nth-child(6), .deck-card:nth-child(6) { --i: 5; }
+.crime-card:nth-child(7), .armory-card:nth-child(7), .shop-item:nth-child(7), .deck-card:nth-child(7) { --i: 6; }
+.crime-card:nth-child(8), .armory-card:nth-child(8), .shop-item:nth-child(8), .deck-card:nth-child(8) { --i: 7; }
+.crime-card:nth-child(9), .armory-card:nth-child(9), .shop-item:nth-child(9), .deck-card:nth-child(9) { --i: 8; }
 
 /* Drag & Drop */
 .is-dragging {
@@ -1325,4 +1304,73 @@ h1, h2, h3, p {
 
 .gt-taskbar .btn:active:not(:disabled) {
   box-shadow: 0 0 0 var(--color-paper);
+}
+
+@media (max-width: 768px) {
+  #app {
+    padding: 12px 16px;
+  }
+
+  .brand h1 {
+    font-size: 1.5rem;
+  }
+
+  .gt-taskbar,
+  .taskbar-left,
+  .taskbar-right {
+    width: 100%;
+  }
+
+  .taskbar-dock {
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+    overflow-x: auto;
+  }
+
+  .taskbar-brand {
+    display: none;
+  }
+
+  .taskbar-tab {
+    white-space: nowrap;
+    font-size: clamp(0.64rem, 3.4vw, 0.84rem);
+    letter-spacing: 0.02em;
+    padding: 6px 5px 4px;
+  }
+
+  .stat-pill {
+    white-space: nowrap;
+    font-size: 0.88rem;
+    padding: 5px 8px 4px;
+    gap: 0;
+  }
+
+  .stat-pill::before {
+    display: none;
+  }
+
+  .hud-stats {
+    gap: 6px;
+  }
+
+  .loadout-strip {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 340px) {
+  .taskbar-tab {
+    padding: 6px 3px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
