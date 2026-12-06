@@ -1,5 +1,16 @@
 import type { CardElement } from '../game/elements';
 
+/** Comic palette shared by the battle canvas. Mirrors replica/design/tokens.css. */
+export const COMIC = {
+  ink: '#16120f',
+  paper: '#f4ecd8',
+  paperDeep: '#e6dcc0',
+  surface: '#fffaf0',
+  accent: '#e8512a',
+  muted: '#5a5046',
+  charcoal: '#2a231d',
+} as const;
+
 /**
  * Draws a crisp vector elemental emblem (no pixel art).
  */
@@ -18,7 +29,7 @@ export function drawVectorElementEmblem(
   switch (el) {
     case 'fire': {
       ctx.fillStyle = '#ff6b2b';
-      ctx.strokeStyle = '#0e1d28';
+      ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, -size);
@@ -41,7 +52,7 @@ export function drawVectorElementEmblem(
     }
     case 'ice': {
       ctx.fillStyle = '#66d9e8';
-      ctx.strokeStyle = '#0e1d28';
+      ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, -size);
@@ -64,7 +75,7 @@ export function drawVectorElementEmblem(
     }
     case 'muscle': {
       ctx.fillStyle = '#37b24d';
-      ctx.strokeStyle = '#0e1d28';
+      ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.roundRect(-size * 0.65, -size * 0.55, size * 1.3, size * 1.1, size * 0.3);
@@ -79,7 +90,7 @@ export function drawVectorElementEmblem(
     }
     case 'lightning': {
       ctx.fillStyle = '#ffbe2e';
-      ctx.strokeStyle = '#0e1d28';
+      ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(size * 0.2, -size);
@@ -95,7 +106,7 @@ export function drawVectorElementEmblem(
     }
     case 'cosmic': {
       ctx.fillStyle = '#9775fa';
-      ctx.strokeStyle = '#0e1d28';
+      ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -114,78 +125,101 @@ export function drawVectorElementEmblem(
   ctx.restore();
 }
 
+/** Hard offset shadow under a path: fills the path in ink, shifted down-right. */
+function hardShadow(ctx: CanvasRenderingContext2D, path: () => void, dx = 4, dy = 4): void {
+  ctx.save();
+  ctx.translate(dx, dy);
+  ctx.fillStyle = COMIC.ink;
+  path();
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
- * Draws the Hero as a clean vector shield-crest character logo.
+ * Draws the Hero as an ink-outlined comic shield crest.
  */
 export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.translate(x, y);
+  ctx.lineJoin = 'round';
 
-  // Outer Crest Shield
-  ctx.fillStyle = '#1d4b66';
-  ctx.strokeStyle = '#0e1d28';
+  const shield = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(0, -52);
+    ctx.lineTo(44, -36);
+    ctx.lineTo(38, 18);
+    ctx.lineTo(0, 50);
+    ctx.lineTo(-38, 18);
+    ctx.lineTo(-44, -36);
+    ctx.closePath();
+  };
+
+  hardShadow(ctx, shield);
+  ctx.fillStyle = COMIC.surface;
+  ctx.strokeStyle = COMIC.ink;
   ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(0, -52);
-  ctx.lineTo(44, -36);
-  ctx.lineTo(38, 18);
-  ctx.lineTo(0, 50);
-  ctx.lineTo(-38, 18);
-  ctx.lineTo(-44, -36);
-  ctx.closePath();
+  shield();
   ctx.fill();
   ctx.stroke();
 
-  // Inner Gold Trim
-  ctx.strokeStyle = '#ffbe2e';
-  ctx.lineWidth = 3;
+  // Inner trim line
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, -44);
-  ctx.lineTo(36, -30);
-  ctx.lineTo(31, 14);
-  ctx.lineTo(0, 41);
-  ctx.lineTo(-31, 14);
-  ctx.lineTo(-36, -30);
+  ctx.moveTo(0, -43);
+  ctx.lineTo(35, -30);
+  ctx.lineTo(30, 14);
+  ctx.lineTo(0, 40);
+  ctx.lineTo(-30, 14);
+  ctx.lineTo(-35, -30);
   ctx.closePath();
   ctx.stroke();
 
-  // Hero Head Silhouette
-  ctx.fillStyle = '#fff9e8';
+  // Head
+  ctx.fillStyle = COMIC.paper;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(0, -6, 20, 0, Math.PI * 2);
   ctx.fill();
-
-  // Visor Mask
-  ctx.fillStyle = '#228be6';
-  ctx.strokeStyle = '#0e1d28';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(-18, -14, 36, 12, 4);
-  ctx.fill();
   ctx.stroke();
 
-  // Glowing Visor Eyes
-  ctx.fillStyle = '#ffbe2e';
-  ctx.fillRect(-11, -10, 8, 4);
-  ctx.fillRect(3, -10, 8, 4);
-
-  // Collar / Cape Chevron
-  ctx.fillStyle = '#e03131';
+  // Mask: ink band with paper eye slits
+  ctx.fillStyle = COMIC.ink;
   ctx.beginPath();
-  ctx.moveTo(-20, 16);
-  ctx.lineTo(0, 30);
-  ctx.lineTo(20, 16);
-  ctx.lineTo(14, 10);
-  ctx.lineTo(0, 20);
-  ctx.lineTo(-14, 10);
+  ctx.roundRect(-20, -15, 40, 13, 5);
+  ctx.fill();
+  ctx.fillStyle = COMIC.surface;
+  ctx.beginPath();
+  ctx.moveTo(-14, -11);
+  ctx.lineTo(-3, -9);
+  ctx.lineTo(-13, -5);
   ctx.closePath();
   ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(14, -11);
+  ctx.lineTo(3, -9);
+  ctx.lineTo(13, -5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Collar chevron
+  ctx.fillStyle = COMIC.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-20, 16);
+  ctx.lineTo(0, 31);
+  ctx.lineTo(20, 16);
+  ctx.lineTo(14, 9);
+  ctx.lineTo(0, 20);
+  ctx.lineTo(-14, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
   ctx.restore();
 }
 
 /**
- * Draws the Villain as a bold geometric character emblem.
+ * Draws the Villain as a bold ink-outlined octagon crest. The accent color marks the villain.
  */
 export function drawVillainLogoCharacter(
   ctx: CanvasRenderingContext2D,
@@ -196,43 +230,40 @@ export function drawVillainLogoCharacter(
 ): void {
   ctx.save();
   ctx.translate(x, y);
+  ctx.lineJoin = 'round';
 
-  // Outer Octagon / Boss Crest
   const r = 50;
-  ctx.fillStyle = '#123044';
-  ctx.strokeStyle = '#0e1d28';
+  const octagon = (radius: number): void => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const px = Math.cos(a) * radius;
+      const py = Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  hardShadow(ctx, () => octagon(r));
+  ctx.fillStyle = COMIC.charcoal;
+  ctx.strokeStyle = COMIC.ink;
   ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + Math.PI / 8;
-    const px = Math.cos(a) * r;
-    const py = Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  octagon(r);
   ctx.fill();
   ctx.stroke();
 
-  // Accent Ring
+  // Accent ring
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4 + Math.PI / 8;
-    const px = Math.cos(a) * (r - 8);
-    const py = Math.sin(a) * (r - 8);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  octagon(r - 8);
   ctx.stroke();
 
-  // Villain Horns / Crown for Mastermind & Supervillain
+  // Crown for Mastermind, Supervillain and Event tiers
   if (tier !== 'VILLAIN') {
-    ctx.fillStyle = '#ffbe2e';
-    ctx.strokeStyle = '#0e1d28';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = COMIC.surface;
+    ctx.strokeStyle = COMIC.ink;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(-22, -26);
     ctx.lineTo(-14, -44);
@@ -246,23 +277,24 @@ export function drawVillainLogoCharacter(
     ctx.stroke();
   }
 
-  // Stylized Masked Head
+  // Masked head
   ctx.fillStyle = accentColor;
-  ctx.strokeStyle = '#0e1d28';
+  ctx.strokeStyle = COMIC.ink;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(0, 2, 24, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Sharp Menacing Eyes
-  ctx.fillStyle = '#fff9e8';
+  // Menacing eyes
+  ctx.fillStyle = COMIC.surface;
   ctx.beginPath();
   ctx.moveTo(-16, -6);
   ctx.lineTo(-3, 0);
   ctx.lineTo(-14, 5);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
 
   ctx.beginPath();
   ctx.moveTo(16, -6);
@@ -270,28 +302,70 @@ export function drawVillainLogoCharacter(
   ctx.lineTo(14, 5);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
 
-  // Scowl / Chin Guard
-  ctx.fillStyle = '#0e1d28';
+  // Scowl
+  ctx.fillStyle = COMIC.ink;
   ctx.beginPath();
-  ctx.roundRect(-12, 10, 24, 7, 3);
+  ctx.roundRect(-12, 11, 24, 7, 3);
   ctx.fill();
 
   ctx.restore();
 }
 
+let halftoneTile: CanvasPattern | null = null;
+
+/** Halftone dot tile, built once and reused every frame. */
+function getHalftonePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (halftoneTile) return halftoneTile;
+  if (typeof document === 'undefined') return null;
+  const tile = document.createElement('canvas');
+  tile.width = 9;
+  tile.height = 9;
+  const g = tile.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = 'rgba(22, 18, 15, 0.13)';
+  g.beginPath();
+  g.arc(4.5, 4.5, 1.4, 0, Math.PI * 2);
+  g.fill();
+  halftoneTile = ctx.createPattern(tile, 'repeat');
+  return halftoneTile;
+}
+
+/**
+ * Comic arena: paper sky with halftone dots and speed lines, ink-outlined city, ink street.
+ * Drawn edge to edge in viewport pixels, before the stage transform.
+ */
 export function drawCleanArenaBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number): void {
   const floorY = Math.round(H * 0.78);
 
-  // Clean layered sky & architectural silhouette (smooth vector, edge-to-edge)
-  ctx.fillStyle = '#255e7d';
+  ctx.fillStyle = COMIC.paper;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = '#2d6d90';
-  ctx.fillRect(0, Math.round(floorY * 0.52), W, floorY - Math.round(floorY * 0.52));
+  // Speed lines radiating from behind the fighters
+  const cx = W / 2;
+  const cy = floorY * 0.6;
+  const R = Math.hypot(W, H);
+  const wedges = 28;
+  ctx.fillStyle = 'rgba(22, 18, 15, 0.05)';
+  for (let i = 0; i < wedges; i++) {
+    const a0 = (i * Math.PI * 2) / wedges;
+    const a1 = a0 + (Math.PI / wedges) * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R);
+    ctx.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // Clean vector city skyline scaled to stage width
-  ctx.fillStyle = '#1b4760';
+  const dots = getHalftonePattern(ctx);
+  if (dots) {
+    ctx.fillStyle = dots;
+    ctx.fillRect(0, 0, W, floorY);
+  }
+
+  // City silhouette with 3px ink outline and a few lit windows
   const buildings = [
     [0.02, 0.42, 0.07],
     [0.10, 0.52, 0.08],
@@ -300,17 +374,34 @@ export function drawCleanArenaBackdrop(ctx: CanvasRenderingContext2D, W: number,
     [0.80, 0.56, 0.09],
     [0.90, 0.38, 0.08],
   ];
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'miter';
   for (const [rx, rh, rw] of buildings) {
     const bh = Math.round(floorY * rh);
-    ctx.fillRect(Math.round(W * rx), floorY - bh, Math.round(W * rw), bh);
+    const bx = Math.round(W * rx);
+    const bw = Math.round(W * rw);
+    ctx.fillStyle = COMIC.paperDeep;
+    ctx.strokeStyle = COMIC.ink;
+    ctx.fillRect(bx, floorY - bh, bw, bh);
+    ctx.strokeRect(bx, floorY - bh, bw, bh);
+    ctx.fillStyle = 'rgba(22, 18, 15, 0.22)';
+    for (let wy = floorY - bh + 12; wy < floorY - 14; wy += 22) {
+      for (let wx = bx + 8; wx < bx + bw - 10; wx += 16) {
+        ctx.fillRect(wx, wy, 7, 10);
+      }
+    }
   }
 
-  // Clean arena floor deck
-  ctx.fillStyle = '#14364b';
+  // Street
+  ctx.fillStyle = COMIC.ink;
   ctx.fillRect(0, floorY, W, H - floorY);
-
-  ctx.fillStyle = '#96cbe6';
+  ctx.fillStyle = COMIC.paper;
   ctx.fillRect(0, floorY, W, 3);
+  ctx.fillStyle = 'rgba(244, 236, 216, 0.55)';
+  const laneY = Math.round(floorY + (H - floorY) * 0.55);
+  for (let lx = 8; lx < W; lx += 52) {
+    ctx.fillRect(lx, laneY, 28, 3);
+  }
 }
 
 /**

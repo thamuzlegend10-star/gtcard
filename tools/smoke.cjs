@@ -186,6 +186,80 @@ const checks = {
     await page.context().close();
   },
 
+  async 'canvas-not-blank'() {
+    const page = await openGame();
+    await startBattle(page);
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      const colors = new Set();
+      for (let i = 0; i < 12; i++) {
+        for (let j = 0; j < 8; j++) {
+          const d = ctx.getImageData(Math.floor((W * (i + 0.5)) / 12), Math.floor((H * (j + 0.5)) / 8), 1, 1).data;
+          colors.add(`${d[0] >> 4},${d[1] >> 4},${d[2] >> 4}`);
+        }
+      }
+      // Average a patch of open sky (left of center, upper area) so a halftone dot cannot skew it.
+      const px = Math.floor(W * 0.35), py = Math.floor(H * 0.12), s = 16;
+      const p = ctx.getImageData(px, py, s, s).data;
+      let lum = 0;
+      for (let k = 0; k < p.length; k += 4) lum += (0.2126 * p[k] + 0.7152 * p[k + 1] + 0.0722 * p[k + 2]) / 255;
+      return { distinct: colors.size, skyLum: lum / (p.length / 4) };
+    });
+    assert(r.distinct >= 6, `only ${r.distinct} distinct colors sampled`);
+    assert(r.skyLum > 0.6, `sky luminance ${r.skyLum.toFixed(2)} is too dark (expected paper-light sky)`);
+    await page.context().close();
+  },
+
+  async 'canvas-burst'() {
+    const page = await openGame();
+    await startBattle(page);
+    // Watch only the two burst zones, once per animation frame inside the page, so the 250ms
+    // hit flash cannot slip between polls. Counts accent-colored pixels (#e8512a).
+    const watch = (ms) =>
+      page.evaluate(
+        (ms) =>
+          new Promise((resolve) => {
+            const c = document.querySelector('canvas');
+            const ctx = c.getContext('2d');
+            const W = c.width, H = c.height;
+            const scale = Math.min(W / 1100, H / 340);
+            const ox = (W - 1100 * scale) / 2, oy = (H - 340 * scale) / 2;
+            const boxes = [[772, 129], [328, 129]].map(([x, y]) => {
+              const bx = Math.max(0, Math.floor(ox + (x - 62) * scale));
+              const by = Math.max(0, Math.floor(oy + (y - 62) * scale));
+              return [bx, by, Math.min(Math.ceil(124 * scale), W - bx), Math.min(Math.ceil(124 * scale), H - by)];
+            });
+            let peak = 0;
+            const end = performance.now() + ms;
+            const tick = () => {
+              for (const [bx, by, bw, bh] of boxes) {
+                const d = ctx.getImageData(bx, by, bw, bh).data;
+                let n = 0;
+                for (let k = 0; k < d.length; k += 4) {
+                  if (Math.abs(d[k] - 232) < 12 && Math.abs(d[k + 1] - 81) < 12 && Math.abs(d[k + 2] - 42) < 12) n++;
+                }
+                if (n > peak) peak = n;
+              }
+              if (peak > 150 || performance.now() > end) resolve(peak);
+              else requestAnimationFrame(tick);
+            };
+            tick();
+          }),
+        ms,
+      );
+    let peak = 0;
+    for (const key of ['1', '2', '3', '4', '5']) {
+      const pending = watch(2200);
+      await page.keyboard.press(key);
+      peak = Math.max(peak, await pending);
+      if (peak > 150) break;
+    }
+    assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak})`);
+    await page.context().close();
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());

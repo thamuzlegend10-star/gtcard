@@ -3,6 +3,7 @@ import { ELEMENTS } from '../game/elements';
 import { describeStatuses } from '../game/state';
 import type { BattleState } from '../game/types';
 import {
+  COMIC,
   drawCleanArenaBackdrop,
   drawHeroLogoCharacter,
   drawVectorElementEmblem,
@@ -12,11 +13,40 @@ import {
 export const VIRTUAL_W = 1100;
 export const VIRTUAL_H = 340;
 
+const FONT_DISPLAY = '"Bangers", Impact, "Arial Narrow", sans-serif';
+const FONT_BODY = '"Outfit", system-ui, sans-serif';
+
+/** The game sets flash timers to this many seconds when a hit lands. */
+const HIT_FLASH_SECONDS = 0.25;
+
+const HERO_BAR = '#6bbf7a';
+const VILLAIN_BAR = '#d94f4f';
+
 export function getStageTransform(viewW: number, viewH: number) {
   const scale = Math.min(viewW / VIRTUAL_W, viewH / VIRTUAL_H);
   const offsetX = (viewW - VIRTUAL_W * scale) / 2;
   const offsetY = (viewH - VIRTUAL_H * scale) / 2;
   return { scale, offsetX, offsetY };
+}
+
+/** Text with a thick outline so it reads on both paper and ink. */
+function outlinedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  fill: string,
+  outline: string,
+  outlineWidth: number,
+): void {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = outlineWidth;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+  ctx.restore();
 }
 
 function drawUniqueHealthBar(
@@ -32,50 +62,53 @@ function drawUniqueHealthBar(
 ): void {
   ctx.save();
 
-  const h = 18;
+  const h = 20;
   const skew = 8;
 
-  ctx.fillStyle = '#0e1d28';
+  // Ink body with a hard offset shadow
+  ctx.fillStyle = COMIC.ink;
+  ctx.beginPath();
+  ctx.moveTo(x + skew + 3, y + 3);
+  ctx.lineTo(x + w + skew + 3, y + 3);
+  ctx.lineTo(x + w + 3, y + h + 3);
+  ctx.lineTo(x + 3, y + h + 3);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.beginPath();
   ctx.moveTo(x + skew, y);
   ctx.lineTo(x + w + skew, y);
   ctx.lineTo(x + w, y + h);
   ctx.lineTo(x, y + h);
   ctx.closePath();
+  ctx.fillStyle = COMIC.ink;
   ctx.fill();
 
-  ctx.fillStyle = '#123044';
+  // Track
+  ctx.fillStyle = COMIC.surface;
   ctx.beginPath();
-  ctx.moveTo(x + skew + 2, y + 3);
+  ctx.moveTo(x + skew + 3, y + 3);
   ctx.lineTo(x + w + skew - 3, y + 3);
-  ctx.lineTo(x + w - 2, y + h - 3);
+  ctx.lineTo(x + w - 3, y + h - 3);
   ctx.lineTo(x + 3, y + h - 3);
   ctx.closePath();
   ctx.fill();
 
   const ratio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
   if (ratio > 0) {
-    const fillW = (w - 5) * ratio;
+    const fillW = (w - 6) * ratio;
     ctx.fillStyle = fillColor;
     ctx.beginPath();
-    ctx.moveTo(x + skew + 2, y + 3);
-    ctx.lineTo(x + skew + 2 + fillW, y + 3);
+    ctx.moveTo(x + skew + 3, y + 3);
+    ctx.lineTo(x + skew + 3 + fillW, y + 3);
     ctx.lineTo(x + 3 + fillW, y + h - 3);
     ctx.lineTo(x + 3, y + h - 3);
     ctx.closePath();
     ctx.fill();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.beginPath();
-    ctx.moveTo(x + skew + 2, y + 3);
-    ctx.lineTo(x + skew + 2 + fillW, y + 3);
-    ctx.lineTo(x + skew + fillW, y + 7);
-    ctx.lineTo(x + skew, y + 7);
-    ctx.closePath();
-    ctx.fill();
   }
 
-  ctx.strokeStyle = 'rgba(14, 29, 40, 0.45)';
+  // Notches, one per life point (capped so they stay legible)
+  ctx.strokeStyle = 'rgba(22, 18, 15, 0.45)';
   ctx.lineWidth = 2;
   const notches = Math.min(maxHp, 12);
   for (let i = 1; i < notches; i++) {
@@ -86,18 +119,25 @@ function drawUniqueHealthBar(
     ctx.stroke();
   }
 
-  ctx.font = 'bold 12px "Rubik", "Century Gothic", sans-serif';
+  // Shrink the label until it clears the HP readout on the other side of the bar.
+  const hpText = `${hp}/${maxHp}`;
+  let labelSize = 17;
+  ctx.font = `${labelSize}px ${FONT_DISPLAY}`;
+  const hpWidth = ctx.measureText(hpText).width;
+  const labelRoom = w + skew - hpWidth - 14;
+  while (labelSize > 10 && ctx.measureText(label).width > labelRoom) {
+    labelSize -= 1;
+    ctx.font = `${labelSize}px ${FONT_DISPLAY}`;
+  }
   ctx.textAlign = alignRight ? 'right' : 'left';
   const labelX = alignRight ? x + w + skew : x + skew;
-  ctx.fillStyle = '#0e1d28';
-  ctx.fillText(label, labelX + 1, y - 6);
-  ctx.fillStyle = '#fff9e8';
-  ctx.fillText(label, labelX, y - 7);
+  outlinedText(ctx, label, labelX, y - 7, COMIC.ink, COMIC.paper, 4);
+
+  ctx.font = `17px ${FONT_DISPLAY}`;
 
   ctx.textAlign = alignRight ? 'left' : 'right';
   const hpX = alignRight ? x + 2 : x + w + skew - 2;
-  ctx.fillStyle = '#ffbe2e';
-  ctx.fillText(`${hp}/${maxHp}`, hpX, y - 7);
+  outlinedText(ctx, hpText, hpX, y - 7, COMIC.ink, COMIC.paper, 4);
 
   ctx.restore();
 }
@@ -111,28 +151,89 @@ function drawStatusChips(
 ): void {
   if (tags.length === 0) return;
   ctx.save();
-  ctx.font = 'bold 10px "Rubik", "Century Gothic", sans-serif';
+  ctx.font = `bold 10px ${FONT_BODY}`;
   const visible = tags.slice(0, 3);
   const chipW = 92;
   const gap = 6;
   let cx = centerX - (visible.length * chipW + (visible.length - 1) * gap) / 2;
 
   for (const label of visible) {
-    ctx.fillStyle = '#0e1d28';
+    ctx.fillStyle = COMIC.ink;
     ctx.beginPath();
-    ctx.roundRect(cx - 1, y - 1, chipW + 2, 18, 4);
+    ctx.roundRect(cx - 2, y - 2, chipW + 4, 20, 4);
     ctx.fill();
 
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect(cx, y, chipW, 16, 3);
+    ctx.roundRect(cx, y, chipW, 16, 2);
     ctx.fill();
 
-    ctx.fillStyle = '#0e1d28';
+    ctx.fillStyle = COMIC.ink;
     ctx.textAlign = 'center';
     ctx.fillText(label.toUpperCase(), cx + chipW / 2, y + 12);
     cx += chipW + gap;
   }
+  ctx.restore();
+}
+
+/**
+ * Comic impact burst ("POW", "BAM") at (x, y). `t` runs 0 to 1 over the burst's life:
+ * it pops in, holds, then fades out. Pure drawing; callers decide when to show it.
+ */
+function drawBurstWord(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  word: 'POW' | 'BAM' | 'ZAP',
+  t: number,
+): void {
+  const p = Math.max(0, Math.min(1, t));
+  const pop = 1 - Math.pow(1 - p, 3);
+  const scale = 0.6 + 0.55 * pop;
+  const alpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+
+  const spikes = 12;
+  const outer = 58;
+  const inner = 38;
+  const star = (): void => {
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? outer : inner;
+      const a = (i * Math.PI) / spikes;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((-8 * Math.PI) / 180);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+  ctx.lineJoin = 'round';
+
+  ctx.save();
+  ctx.translate(4, 4);
+  ctx.fillStyle = COMIC.ink;
+  star();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = COMIC.accent;
+  ctx.strokeStyle = COMIC.ink;
+  ctx.lineWidth = 3;
+  star();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = `bold 40px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  outlinedText(ctx, word, 0, 2, COMIC.surface, COMIC.ink, 7);
+
   ctx.restore();
 }
 
@@ -161,22 +262,19 @@ export function renderBattleCanvas(
   const villainX = 850;
   const villainY = 175;
 
-  // Center VS / Turn indicator
+  // Center turn indicator
   ctx.textAlign = 'center';
-  ctx.font = '800 13px "Rubik", "Century Gothic", sans-serif';
-  ctx.fillStyle = '#0e1d28';
-  ctx.fillText(`TURN ${state.turn}`, VIRTUAL_W / 2 + 1, 46);
-  ctx.fillStyle = '#ffbe2e';
-  ctx.fillText(`TURN ${state.turn}`, VIRTUAL_W / 2, 45);
+  ctx.font = `28px ${FONT_DISPLAY}`;
+  outlinedText(ctx, `TURN ${state.turn}`, VIRTUAL_W / 2, 46, COMIC.ink, COMIC.paper, 5);
 
-  ctx.font = 'bold 12px "Rubik", "Century Gothic", sans-serif';
-  ctx.fillStyle = '#c8e4f4';
+  ctx.font = `bold 12px ${FONT_BODY}`;
+  ctx.fillStyle = COMIC.muted;
   ctx.fillText('SIMULTANEOUS CARD CLASH', VIRTUAL_W / 2, 66);
 
   // Hero character
-  ctx.fillStyle = 'rgba(14, 29, 40, 0.35)';
+  ctx.fillStyle = 'rgba(22, 18, 15, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(heroX, heroY + 52, 38, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(heroX, heroY + 54, 38, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (state.playerFlashTimer > 0) {
@@ -195,16 +293,16 @@ export function renderBattleCanvas(
     156,
     state.player.hp,
     state.player.maxHp,
-    '#6ee787',
+    HERO_BAR,
     'HERO',
     false,
   );
-  drawStatusChips(ctx, heroX, heroY + 98, describeStatuses(state.player.statuses), '#ffd43b');
+  drawStatusChips(ctx, heroX, heroY + 100, describeStatuses(state.player.statuses), COMIC.surface);
 
   // Villain character
-  ctx.fillStyle = 'rgba(14, 29, 40, 0.35)';
+  ctx.fillStyle = 'rgba(22, 18, 15, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(villainX, villainY + 52, 42, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(villainX, villainY + 54, 42, 8, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (state.villainFlashTimer > 0) {
@@ -216,35 +314,38 @@ export function renderBattleCanvas(
     drawVillainLogoCharacter(ctx, villainX, villainY, state.villainAccent, state.villainTier);
   }
 
-  // Villain Tier Badge
-  ctx.font = 'bold 11px "Rubik", "Century Gothic", sans-serif';
+  // Villain tier badge
+  ctx.font = `17px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#0e1d28';
-  ctx.fillText(state.villainTier, villainX + 1, 18);
-  ctx.fillStyle = '#ffbe2e';
-  ctx.fillText(state.villainTier, villainX, 17);
+  outlinedText(ctx, state.villainTier, villainX, 17, COMIC.ink, COMIC.paper, 4);
 
-  // Villain Intent Speech Bubble (Hidden ??? unless Super Speed reveals!)
+  // Villain intent speech bubble (hidden ??? unless Super Speed reveals it)
   {
     const bx = villainX - 118;
     const by = 28;
     const bw = 236;
     const bh = 46;
 
-    ctx.fillStyle = '#0e1d28';
+    // Ink outline: bubble plus tail, drawn first so the fill sits inside it
+    ctx.fillStyle = COMIC.ink;
     ctx.beginPath();
-    ctx.roundRect(bx - 2, by - 2, bw + 4, bh + 4, 6);
+    ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 9);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(villainX - 10, by + bh);
+    ctx.lineTo(villainX + 10, by + bh);
+    ctx.lineTo(villainX, by + bh + 15);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#fff9e8';
+    ctx.fillStyle = COMIC.surface;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 4);
+    ctx.roundRect(bx, by, bw, bh, 6);
     ctx.fill();
-
     ctx.beginPath();
-    ctx.moveTo(villainX - 6, by + bh);
-    ctx.lineTo(villainX + 6, by + bh);
-    ctx.lineTo(villainX, by + bh + 8);
+    ctx.moveTo(villainX - 6, by + bh - 1);
+    ctx.lineTo(villainX + 6, by + bh - 1);
+    ctx.lineTo(villainX, by + bh + 9);
     ctx.closePath();
     ctx.fill();
 
@@ -254,40 +355,37 @@ export function renderBattleCanvas(
       const meta = ELEMENTS[pendingCard.element];
       const el = pendingCard.element === 'cosmic' ? 'muscle' : pendingCard.element;
       drawVectorElementEmblem(ctx, el, bx + 24, by + 23, 13);
-      ctx.font = 'bold 12px "Rubik", "Century Gothic", sans-serif';
+      ctx.font = `bold 12px ${FONT_BODY}`;
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#0e1d28';
+      ctx.fillStyle = COMIC.ink;
       ctx.fillText(`NEXT: ${pendingCard.name}`, bx + 46, by + 18);
       ctx.fillStyle = meta.darkColor;
       ctx.fillText(`${meta.label} (SUPER SPEED!)`, bx + 46, by + 35);
     } else {
-      ctx.fillStyle = '#1d4b66';
+      ctx.fillStyle = COMIC.ink;
       ctx.beginPath();
       ctx.arc(bx + 24, by + 23, 13, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffbe2e';
-      ctx.font = '800 15px "Rubik", "Century Gothic", sans-serif';
+      ctx.fillStyle = COMIC.surface;
+      ctx.font = `19px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
-      ctx.fillText('?', bx + 24, by + 28);
+      ctx.fillText('?', bx + 24, by + 29);
 
-      ctx.font = 'bold 12px "Rubik", "Century Gothic", sans-serif';
+      ctx.font = `bold 12px ${FONT_BODY}`;
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#0e1d28';
+      ctx.fillStyle = COMIC.ink;
       ctx.fillText('NEXT MOVE: ???', bx + 46, by + 18);
-      ctx.fillStyle = '#486072';
+      ctx.fillStyle = COMIC.muted;
       ctx.fillText('HIDDEN (USE SUPER SPEED)', bx + 46, by + 35);
     }
   }
 
-  // Seen history below speech bubble
+  // Seen history below the speech bubble
   if (state.villainSeenHistory.length > 0) {
     const recent = state.villainSeenHistory.slice(-2).join(' | ');
-    ctx.font = 'bold 11px "Rubik", "Century Gothic", sans-serif';
+    ctx.font = `bold 11px ${FONT_BODY}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#0e1d28';
-    ctx.fillText(`SEEN: ${recent}`, villainX + 1, 95);
-    ctx.fillStyle = '#c8e4f4';
-    ctx.fillText(`SEEN: ${recent}`, villainX, 94);
+    outlinedText(ctx, `SEEN: ${recent}`, villainX, 100, COMIC.ink, COMIC.paper, 4);
   }
 
   drawUniqueHealthBar(
@@ -297,11 +395,11 @@ export function renderBattleCanvas(
     156,
     state.villain.hp,
     state.villain.maxHp,
-    '#ff6b6b',
+    VILLAIN_BAR,
     state.villainName.toUpperCase(),
     true,
   );
-  drawStatusChips(ctx, villainX, villainY + 98, describeStatuses(state.villain.statuses), '#ffa8a8');
+  drawStatusChips(ctx, villainX, villainY + 100, describeStatuses(state.villain.statuses), COMIC.paperDeep);
 
   // Projectiles
   for (const proj of state.projectiles) {
@@ -313,29 +411,31 @@ export function renderBattleCanvas(
     drawVectorElementEmblem(ctx, proj.element, px, py, 16);
   }
 
-  // Floating Damage Texts
+  // Impact bursts, driven by the hit-flash timers the game already sets on damage
+  if (state.villainFlashTimer > 0) {
+    drawBurstWord(ctx, villainX - 78, heroY - 46, 'POW', 1 - state.villainFlashTimer / HIT_FLASH_SECONDS);
+  }
+  if (state.playerFlashTimer > 0) {
+    drawBurstWord(ctx, heroX + 78, heroY - 46, 'BAM', 1 - state.playerFlashTimer / HIT_FLASH_SECONDS);
+  }
+
+  // Floating damage texts
   for (const ft of state.floatingTexts) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, ft.alpha);
-    ctx.font = '800 22px "Rubik", "Century Gothic", sans-serif';
+    ctx.font = `28px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#0e1d28';
-    ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
-    ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, ft.x, ft.y);
+    outlinedText(ctx, ft.text, ft.x, ft.y, ft.color, COMIC.ink, 6);
     ctx.restore();
   }
 
-  // Center Callout
+  // Center callout
   if (state.calloutTimer > 0 && state.callout) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.calloutTimer * 1.4);
-    ctx.font = '800 28px "Rubik", "Century Gothic", sans-serif';
+    ctx.font = `40px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#0e1d28';
-    ctx.fillText(state.callout, VIRTUAL_W / 2 + 2, 162);
-    ctx.fillStyle = state.calloutColor;
-    ctx.fillText(state.callout, VIRTUAL_W / 2, 160);
+    outlinedText(ctx, state.callout, VIRTUAL_W / 2, 160, state.calloutColor, COMIC.ink, 8);
     ctx.restore();
   }
 
