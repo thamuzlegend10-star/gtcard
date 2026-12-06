@@ -260,6 +260,42 @@ const checks = {
     await page.context().close();
   },
 
+  async 'battle-input'() {
+    const page = await openGame();
+    await startBattle(page);
+    const turn = () => page.evaluate(() => Number((document.querySelector('.battle-topbar')?.innerText.match(/TURN\s+(\d+)/) || [])[1] || 0));
+    const waitFor = async (fn, ms, what) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (await fn()) return;
+        await page.waitForTimeout(60);
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    assert((await page.locator('.deck-card').count()) === 5, 'expected 5 hand cards');
+    const t0 = await turn();
+    assert(t0 >= 1, 'no turn counter in battle top bar');
+
+    // Keyboard: key 1 plays slot 1 and the turn advances.
+    await page.keyboard.press('1');
+    await waitFor(async () => (await turn()) > t0, 4000, 'turn to advance after pressing 1');
+
+    // Drag and drop: drag a playable card onto the arena.
+    await waitFor(() => page.locator('.deck-card:not([disabled])').count().then((n) => n > 0), 4000, 'a playable card');
+    const t1 = await turn();
+    const card = page.locator('.deck-card:not([disabled])').first();
+    const from = await card.boundingBox();
+    const to = await page.locator('#stage-wrap').boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, from.y - 40, { steps: 4 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await waitFor(async () => (await turn()) > t1, 4000, 'turn to advance after dragging a card');
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());
