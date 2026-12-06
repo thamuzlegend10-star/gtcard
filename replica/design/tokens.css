@@ -1,23 +1,51 @@
 :root {
-  --color-bg: #132a3a;
-  --color-surface: #1d4b66;
-  --color-surface-inset: #123044;
-  --color-border: #d8eef8;
-  --color-border-input: #96cbe6;
-  --color-ink: #0e1d28;
-  --color-text: #fff9e8;
-  --color-text-muted: #c8e4f4;
-  --color-accent: #ffbe2e;
-  --color-on-accent: #14222e;
-  --color-danger: #ffa8a8;
-  --color-success: #6ee787;
+  /* Surfaces and ink */
+  --color-paper: #f4ecd8;
+  --color-ink: #16120f;
+  --color-surface: #fffaf0;
+  --color-surface-inset: #efe4c8;
+  --color-border: #16120f;
+  --color-border-input: #16120f;
 
-  /* Elemental card roles (high-contrast clean-room palette) */
+  /* Text. Text placed on the accent fill is ink (5.0:1). */
+  --color-text: #16120f;
+  --color-text-muted: #5a5046;
+
+  /* One accent */
+  --color-accent: #e8512a;
+  --color-on-accent: #16120f;
+
+  /* Status */
+  --color-danger: #b42318;
+  --color-success: #1f7a3a;
+  --color-success-fill: #8ddb9b;
+
+  /* Elemental card roles: semantic only, never decoration */
   --el-fire: #e03131;
   --el-muscle: #2f9e44;
   --el-lightning: #f59f00;
   --el-ice: #1098ad;
   --el-cosmic: #7950f2;
 
-  --font-pixel: 'Rubik', 'Century Gothic', system-ui, sans-serif;
+  /* Type */
+  --font-display: 'Bangers', Impact, 'Arial Narrow', sans-serif;
+  --font-body: 'Outfit', system-ui, sans-serif;
+  --font-pixel: var(--font-body); /* legacy name still referenced by older rules */
+
+  /* Shape */
+  --border-w: 3px;
+  --radius: 6px;
+  --shadow-hard: 4px 4px 0 var(--color-ink);
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Halftone dot texture */
+  --halftone: radial-gradient(circle, rgba(22, 18, 15, 0.09) 1.2px, transparent 1.7px);
+  --halftone-size: 9px 9px;
 }
