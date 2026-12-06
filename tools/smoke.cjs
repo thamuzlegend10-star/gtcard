@@ -131,6 +131,29 @@ const checks = {
     }
   },
 
+  async 'deck-structure'() {
+    const page = await openGame();
+    await gotoTab(page, 'deck');
+    const r = await page.evaluate(() => ({
+      slots: document.querySelectorAll('.slot-card').length,
+      cards: document.querySelectorAll('.armory-card').length,
+      dots: document.querySelectorAll('.armory-card .el-dot').length,
+      dotsWithSvg: document.querySelectorAll('.armory-card .el-dot svg').length,
+      letterOnly: [...document.querySelectorAll('.armory-card .el-dot')].filter((d) => !d.querySelector('svg') && /^[A-Z]$/.test(d.textContent.trim())).length,
+    }));
+    assert(r.slots === 5, `expected 5 slots, got ${r.slots}`);
+    assert(r.cards >= 4, `expected armory cards, got ${r.cards}`);
+    assert(r.dots === r.dotsWithSvg, `${r.dots - r.dotsWithSvg} el-dot badges have no svg`);
+    assert(r.letterOnly === 0, `${r.letterOnly} el-dot badges are letter-only`);
+    for (const t of ['rare', 'cosmic']) {
+      await page.locator(`[data-deck-tab="${t}"]`).click();
+      await page.waitForTimeout(150);
+      const n = await page.locator('.armory-card').count();
+      assert(n > 0, `${t} tab has no cards`);
+    }
+    await page.context().close();
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());

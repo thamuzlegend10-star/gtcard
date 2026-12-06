@@ -30,6 +30,7 @@ import {
   type VillainTier,
 } from './game/villains';
 import { renderBattleCanvas } from './render/canvasRenderer';
+import { elementGlyphSvg } from './render/vectorEmblems';
 import { attachPointerDrag } from './ui/dragDrop';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -297,7 +298,7 @@ function renderDeckView(): string {
                 const c = getCardById(cardId);
                 const meta = ELEMENTS[c.element];
                 return `
-                  <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}">
+                  <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}" style="--el-color:${meta.color}">
                     <span class="slot-num">${idx + 1}</span>
                     <div>
                       <div class="slot-name">${escapeHtml(c.name)}</div>
@@ -359,10 +360,10 @@ function renderDeckView(): string {
                         const inOtherSlot = inHand && equippedDeck[selectedDeckSlot] !== card.id;
                         const canSelect = unlocked && !inOtherSlot;
                         return `
-                          <button class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
+                          <button style="--el-color:${meta.color}" class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
                             data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
                             <div class="armory-top">
-                              <span class="el-dot" style="background:${meta.color}">${meta.emoji}</span>
+                              <span class="el-dot" style="--el-color:${meta.color}">${elementGlyphSvg(card.element, 18)}</span>
                               <span class="armory-name">${escapeHtml(card.name)}</span>
                               <span class="rarity-pill">${card.rarity}</span>
                             </div>
