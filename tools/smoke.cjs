@@ -154,6 +154,38 @@ const checks = {
     await page.context().close();
   },
 
+  async 'shop-codex-lists'() {
+    const page = await openGame();
+    await gotoTab(page, 'shop');
+    for (const sub of ['items', 'gear']) {
+      await page.locator(`[data-shop-tab="${sub}"]`).click();
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(() => ({
+        n: document.querySelectorAll('.shop-item').length,
+        priced: [...document.querySelectorAll('.shop-item .btn')].filter((b) => /GEMS|OWNED/.test(b.textContent)).length,
+        boxed: [...document.querySelectorAll('.shop-item')].filter((e) => parseFloat(getComputedStyle(e).borderLeftWidth) > 0).length,
+      }));
+      assert(r.n > 0, `shop ${sub}: no items`);
+      assert(r.priced === r.n, `shop ${sub}: ${r.n - r.priced} items without price or owned label`);
+      assert(r.boxed === 0, `shop ${sub}: ${r.boxed} items are boxed, expected ruled rows`);
+    }
+    await gotoTab(page, 'codex');
+    for (const sub of ['rules', 'villains', 'trophies']) {
+      assert((await page.locator(`[data-codex-tab="${sub}"]`).count()) === 1, `codex tab ${sub} missing`);
+    }
+    await page.locator('[data-codex-tab="trophies"]').click();
+    await page.waitForTimeout(150);
+    const t = await page.evaluate(() => ({
+      n: document.querySelectorAll('.ach-card').length,
+      boxed: [...document.querySelectorAll('.ach-card')].filter((e) => parseFloat(getComputedStyle(e).borderLeftWidth) > 0).length,
+      checks: /✓|✔/.test(document.querySelector('main').innerText),
+    }));
+    assert(t.n > 0, 'no trophies listed');
+    assert(t.boxed === 0, `${t.boxed} trophies are boxed (cards inside a card)`);
+    assert(!t.checks, 'trophy list still uses check-mark glyphs');
+    await page.context().close();
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());

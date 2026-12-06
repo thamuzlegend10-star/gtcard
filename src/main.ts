@@ -549,7 +549,7 @@ function renderCodexView(): string {
                       const done = progress.achievements.includes(a.id);
                       return `
                         <div class="ach-card ${done ? 'unlocked' : ''}">
-                          <strong>${done ? '✓ ' : ''}${escapeHtml(a.name)}</strong>
+                          <strong>${escapeHtml(a.name)}</strong>${done ? '<span class="stamp ach-stamp">EARNED</span>' : ''}
                           <div class="muted">${escapeHtml(a.description)}</div>
                         </div>
                       `;
