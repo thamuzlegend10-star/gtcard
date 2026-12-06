@@ -87,71 +87,71 @@ h1, h2, h3, p {
   transform: skewX(-8deg);
 }
 
-/* Top Header */
+/* Top Header: floats unboxed on the halftone page */
 .gt-header {
   flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 10px 16px;
+  padding: 2px 4px 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 .brand h1 {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.4px;
-  color: var(--color-accent);
-  text-shadow: 2px 2px 0 var(--color-ink);
-}
-
-.nav-tabs {
-  display: flex;
-  gap: 4px;
-  background: var(--color-surface-inset);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  padding: 3px;
-}
-
-.nav-tab {
-  font-family: var(--font-pixel);
-  font-weight: 700;
-  font-size: 0.76rem;
-  padding: 7px 14px;
-  border: none;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.nav-tab:hover {
-  color: var(--color-text);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.nav-tab.active {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2rem;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  padding: 6px 16px 4px;
   background: var(--color-accent);
   color: var(--color-on-accent);
+  border: var(--border-w) solid var(--color-ink);
+  box-shadow: 5px 5px 0 var(--color-ink);
+  transform: skewX(-8deg) rotate(-1deg);
 }
 
 .hud-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
+/* Price-tag chips */
 .stat-pill {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 6px 10px;
-  background: var(--color-surface-inset);
-  border: 1px solid var(--color-border-input);
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 6px 10px 5px 8px;
+  background: var(--color-surface);
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--color-ink);
   color: var(--color-text);
+}
+
+.stat-pill::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 2px solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-paper);
+}
+
+.stat-gems {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 /* Buttons */
@@ -909,6 +909,7 @@ h1, h2, h3, p {
 }
 
 /* Sleek Tactical Taskbar */
+/* Bottom caption bar */
 .gt-taskbar {
   flex-shrink: 0;
   display: flex;
@@ -916,26 +917,24 @@ h1, h2, h3, p {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 7px 14px;
-  background: var(--color-surface);
-  border: 2px solid var(--color-ink);
-  border-radius: 6px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 3px 0 var(--color-ink);
+  padding: 8px 12px;
+  background: var(--color-ink);
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: var(--radius);
+  color: var(--color-paper);
 }
 
 .taskbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .taskbar-brand {
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.1em;
   color: var(--color-accent);
-  letter-spacing: 0.5px;
 }
 
 .taskbar-dock {
@@ -943,10 +942,9 @@ h1, h2, h3, p {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--color-surface-inset);
-  border: 1px solid var(--color-border-input);
-  border-radius: 5px;
   padding: 3px;
+  border: 2px solid var(--color-paper);
+  border-radius: var(--radius);
 }
 
 .taskbar-indicator {
@@ -954,7 +952,7 @@ h1, h2, h3, p {
   left: 3px;
   top: 3px;
   bottom: 3px;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--color-accent);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, width;
@@ -964,39 +962,58 @@ h1, h2, h3, p {
 .taskbar-tab {
   position: relative;
   z-index: 1;
-  font-family: var(--font-pixel);
-  font-weight: 700;
-  font-size: 0.74rem;
-  padding: 6px 14px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  padding: 6px 14px 4px;
   border: none;
-  border-radius: 4px;
+  border-radius: 3px;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-paper);
   cursor: pointer;
   transition: color 0.15s ease;
 }
 
 .taskbar-tab:hover {
-  color: var(--color-text);
+  color: var(--color-accent);
 }
 
-.taskbar-tab.active {
+.taskbar-tab.active,
+.taskbar-tab.active:hover {
   color: var(--color-on-accent);
+}
+
+.gt-taskbar .taskbar-tab:focus-visible,
+.gt-taskbar .btn:focus-visible {
+  outline-color: var(--color-paper);
 }
 
 .taskbar-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .fps-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
   padding: 5px 8px;
-  border-radius: 4px;
-  background: rgba(110, 231, 135, 0.14);
-  border: 1px solid var(--color-success);
-  color: var(--color-success);
+  border-radius: var(--radius);
+  background: var(--color-success-fill);
+  border: var(--border-w) solid var(--color-ink);
+  color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+}
+
+.gt-taskbar .btn {
+  box-shadow: 3px 3px 0 var(--color-paper);
+}
+
+.gt-taskbar .btn:hover:not(:disabled) {
+  box-shadow: 4px 4px 0 var(--color-paper);
+}
+
+.gt-taskbar .btn:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--color-paper);
 }

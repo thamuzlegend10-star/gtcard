@@ -138,7 +138,7 @@ function renderHeader(): string {
       </div>
 
       <div class="hud-stats">
-        <span class="stat-pill">${progress.gems} GEMS</span>
+        <span class="stat-pill stat-gems">${progress.gems} GEMS</span>
         <span class="stat-pill">${progress.xp} XP · ${escapeHtml(rank)}</span>
         <span class="stat-pill">${progress.wins} WINS</span>
         <span class="fps-badge" id="fps-badge">${currentFps} FPS</span>

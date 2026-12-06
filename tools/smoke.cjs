@@ -99,6 +99,19 @@ const checks = {
     await page.context().close();
   },
 
+  async 'header-chrome'() {
+    const page = await openGame();
+    for (const sel of ['#fps-badge', '#btn-sfx', '.taskbar-indicator']) {
+      assert((await page.locator(sel).count()) === 1, `${sel} missing`);
+    }
+    for (const tab of TABS) {
+      assert((await page.locator(`.taskbar-tab[data-nav="${tab}"]`).count()) === 1, `tab ${tab} missing`);
+    }
+    const w = await page.evaluate(() => document.querySelector('.taskbar-indicator').getBoundingClientRect().width);
+    assert(w > 0, 'taskbar indicator has zero width');
+    await page.context().close();
+  },
+
   async 'tokens-present'() {
     const page = await openGame();
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-paper').trim());
