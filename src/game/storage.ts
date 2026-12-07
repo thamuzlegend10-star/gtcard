@@ -1,9 +1,45 @@
 import { DEFAULT_HAND } from './cards';
+import { ITEM_KINDS, emptyEquipped, getItemById, itemIdByName } from './items';
+import type { ItemKind } from './items';
 import type { PlayerProgress, WorldCrime } from './types';
 
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
 const DECK_KEY = 'gt_crimefighting_deck_v1';
 const WORLD_CRIMES_KEY = 'gt_crimefighting_world_crimes_v1';
+
+export function sanitizeBackpack(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!getItemById(id) || typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const n = Math.floor(value);
+    if (n >= 1) out[id] = n;
+  }
+  return out;
+}
+
+export function sanitizeEquipped(raw: unknown, backpack: Record<string, number>): Record<ItemKind, string | null> {
+  const out = emptyEquipped();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const kind of ITEM_KINDS) {
+    const id = (raw as Record<string, unknown>)[kind];
+    if (typeof id !== 'string') continue;
+    const item = getItemById(id);
+    if (item && item.kind === kind && (backpack[id] ?? 0) >= 1) out[kind] = id;
+  }
+  return out;
+}
+
+export function migrateLegacyCosmetics(names: unknown, backpack: Record<string, number>): Record<string, number> {
+  const out = { ...backpack };
+  if (!Array.isArray(names)) return out;
+  for (const name of names) {
+    if (typeof name !== 'string') continue;
+    const id = itemIdByName(name);
+    if (id && (out[id] ?? 0) < 1) out[id] = 1;
+  }
+  return out;
+}
 
 export function loadProgress(): PlayerProgress {
   const defaults: PlayerProgress = {
@@ -20,6 +56,8 @@ export function loadProgress(): PlayerProgress {
     equippedMask: false,
     equippedBurger: false,
     cosmetics: [],
+    backpack: {},
+    equipped: emptyEquipped(),
     defeatedVillains: [],
     achievements: [],
   };
@@ -28,9 +66,12 @@ export function loadProgress(): PlayerProgress {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const backpack = migrateLegacyCosmetics(parsed.cosmetics, sanitizeBackpack(parsed.backpack));
     return {
       ...defaults,
       ...parsed,
+      backpack,
+      equipped: sanitizeEquipped(parsed.equipped, backpack),
       eventSummons: parsed.eventSummons ?? {},
       unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
       unlockedGear: Array.isArray(parsed.unlockedGear) ? parsed.unlockedGear : [],

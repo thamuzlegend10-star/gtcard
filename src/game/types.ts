@@ -1,5 +1,12 @@
 import type { CardElement, ElementType } from './elements';
 import type { VillainTier } from './villains';
+import type { ItemKind } from './items';
+
+export interface ItemDrop {
+  id: string;
+  isNew: boolean;
+  count: number;
+}
 
 export type CardRarity = 'regular' | 'rare' | 'cosmic';
 
@@ -131,7 +138,9 @@ export interface PlayerProgress {
   equippedVillainDebuffGear: string | null;
   equippedMask: boolean;   // Super-Dragon Mask (+200 XP)
   equippedBurger: boolean; // BBQ Bacon Burger (+100 Gems)
-  cosmetics: string[];     // Collected cosmetic rewards
+  cosmetics: string[];     // Legacy cosmetic names (removed once the Codex uses the backpack)
+  backpack: Record<string, number>; // item id -> copies owned (1 or more)
+  equipped: Record<ItemKind, string | null>;
   defeatedVillains: string[]; // Unique villain IDs defeated
   achievements: string[];  // Achievement IDs unlocked
 }
