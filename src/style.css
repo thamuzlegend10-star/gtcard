@@ -1329,9 +1329,9 @@ h1, h2, h3, p {
 
   .taskbar-tab {
     white-space: nowrap;
-    font-size: clamp(0.64rem, 3.4vw, 0.84rem);
-    letter-spacing: 0.02em;
-    padding: 6px 5px 4px;
+    font-size: clamp(0.52rem, 2.6vw, 0.84rem);
+    letter-spacing: 0.01em;
+    padding: 6px 4px 4px;
   }
 
   .stat-pill {

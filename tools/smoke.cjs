@@ -433,6 +433,19 @@ const checks = {
     await seeded.context().close();
   },
 
+  async 'taskbar-fits-390'() {
+    for (const w of [390, 360]) {
+      const page = await openGame(w, 844);
+      const r = await page.evaluate(() => {
+        const d = document.querySelector('.taskbar-dock');
+        return { sw: d.scrollWidth, cw: d.clientWidth, n: document.querySelectorAll('.taskbar-tab').length };
+      });
+      assert(r.n === 5, `expected 5 tabs, got ${r.n}`);
+      assert(r.sw <= r.cw + 1, `taskbar dock overflows at ${w}px (${r.sw} > ${r.cw}), a tab is hidden`);
+      await page.context().close();
+    }
+  },
+
   async 'battle-input'() {
     const page = await openGame();
     await startBattle(page);
