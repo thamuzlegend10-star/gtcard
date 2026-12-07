@@ -1,3 +1,5 @@
+import { COLLECTION_ACHIEVEMENTS } from './collection';
+
 export interface GearDef {
   id: string;
   name: string;
@@ -129,7 +131,7 @@ export interface AchievementDef {
   description: string;
 }
 
-export const ACHIEVEMENTS: AchievementDef[] = [
+export const BASE_ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'crime_fighter',
     name: 'Crime Fighter',
@@ -166,6 +168,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'Defeat Pine-Fresh.',
   },
 ];
+
+export const ACHIEVEMENTS: AchievementDef[] = [...BASE_ACHIEVEMENTS, ...COLLECTION_ACHIEVEMENTS];
 
 export const GENERAL_DROPS: string[] = [
   'Hero Portrait - Buddy',
