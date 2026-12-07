@@ -250,7 +250,8 @@ const checks = {
         ms,
       );
     let peak = 0;
-    for (const key of ['1', '2', '3', '4', '5']) {
+    // A random villain can cancel every hit for several turns, so allow up to 10 turns.
+    for (const key of ['1', '2', '3', '4', '5', '1', '2', '3', '4', '5']) {
       const pending = watch(2200);
       await page.keyboard.press(key);
       peak = Math.max(peak, await pending);
@@ -293,6 +294,25 @@ const checks = {
     await page.mouse.up();
     await waitFor(async () => (await turn()) > t1, 4000, 'turn to advance after dragging a card');
     assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
+  async 'hand-swipeable-390'() {
+    // On phones the hand is a horizontal scroller, so cards must let the browser pan horizontally.
+    const page = await openGame(390, 844);
+    // Non-draggable cards must not block vertical page scrolling either.
+    const worldTouch = await page.evaluate(() => getComputedStyle(document.querySelector('.crime-card')).touchAction);
+    assert(/pan-y/.test(worldTouch), `.crime-card touch-action is "${worldTouch}", expected pan-y`);
+    await startBattle(page);
+    const info = await page.evaluate(() => {
+      const row = document.querySelector('.deck-card')?.parentElement;
+      return {
+        scrolls: !!row && row.scrollWidth > row.clientWidth,
+        touch: getComputedStyle(document.querySelector('.deck-card')).touchAction,
+      };
+    });
+    assert(info.scrolls, 'hand row does not scroll horizontally at 390px');
+    assert(/pan-x/.test(info.touch), `.deck-card touch-action is "${info.touch}", expected pan-x`);
     await page.context().close();
   },
 

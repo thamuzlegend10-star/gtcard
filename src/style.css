@@ -1086,7 +1086,12 @@ h1, h2, h3, p {
 .deck-card {
   animation: pop 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(min(var(--i, 0), 8) * 40ms);
-  touch-action: none;
+  touch-action: pan-y;
+}
+
+/* Hand cards are drag sources, but the phone hand row also scrolls horizontally. */
+.deck-card {
+  touch-action: pan-x;
 }
 
 .crime-card:nth-child(1), .armory-card:nth-child(1), .shop-item:nth-child(1), .deck-card:nth-child(1) { --i: 0; }
