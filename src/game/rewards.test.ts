@@ -8,7 +8,7 @@ function progress(): PlayerProgress {
   return {
     xp: 0, gems: 0, wins: 0, crimeWaves: 0, henchmen: 0, eventSummons: {}, unlockedCards: [], unlockedGear: [],
     equippedPlayerHpGear: null, equippedVillainDebuffGear: null, equippedMask: false, equippedBurger: false,
-    cosmetics: [], backpack: {}, equipped: emptyEquipped(), defeatedVillains: [], achievements: [],
+    backpack: {}, equipped: emptyEquipped(), defeatedVillains: [], achievements: [],
   } as PlayerProgress;
 }
 const state = (villainId = 'jimmy_snow') => ({ villainId, turn: 5 }) as unknown as BattleState;

@@ -414,6 +414,25 @@ const checks = {
     await page.context().close();
   },
 
+  async 'codex-collection'() {
+    const fresh = await openGame();
+    await gotoTab(fresh, 'codex');
+    await fresh.locator('[data-codex-tab="trophies"]').click();
+    await fresh.waitForTimeout(200);
+    const t0 = await fresh.evaluate(() => document.querySelector('main')?.innerText || '');
+    assert(/Achievements \(0\/7\)/.test(t0), 'missing Achievements 0/7');
+    assert(/Collection \(0\/15\)/.test(t0), 'missing Collection 0/15');
+    assert(!/Collected Cosmetics/i.test(t0), 'old cosmetics box still present');
+    await fresh.context().close();
+    const seeded = await openGame(1280, 800, { init: seedInit({ achievements: ['first_find'] }) });
+    await gotoTab(seeded, 'codex');
+    await seeded.locator('[data-codex-tab="trophies"]').click();
+    await seeded.waitForTimeout(200);
+    const t1 = await seeded.evaluate(() => document.querySelector('main')?.innerText || '');
+    assert(/Achievements \(0\/7\)/.test(t1) && /Collection \(1\/15\)/.test(t1), 'seeded counts wrong: ' + t1.slice(0, 200));
+    await seeded.context().close();
+  },
+
   async 'battle-input'() {
     const page = await openGame();
     await startBattle(page);

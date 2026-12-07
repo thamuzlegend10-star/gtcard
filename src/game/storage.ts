@@ -55,7 +55,6 @@ export function loadProgress(): PlayerProgress {
     equippedVillainDebuffGear: null,
     equippedMask: false,
     equippedBurger: false,
-    cosmetics: [],
     backpack: {},
     equipped: emptyEquipped(),
     defeatedVillains: [],
@@ -65,8 +64,8 @@ export function loadProgress(): PlayerProgress {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
-    const backpack = migrateLegacyCosmetics(parsed.cosmetics, sanitizeBackpack(parsed.backpack));
+    const { cosmetics: legacyCosmetics, ...parsed } = JSON.parse(raw) as Partial<PlayerProgress> & { cosmetics?: unknown };
+    const backpack = migrateLegacyCosmetics(legacyCosmetics, sanitizeBackpack(parsed.backpack));
     return {
       ...defaults,
       ...parsed,
@@ -75,7 +74,6 @@ export function loadProgress(): PlayerProgress {
       eventSummons: parsed.eventSummons ?? {},
       unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
       unlockedGear: Array.isArray(parsed.unlockedGear) ? parsed.unlockedGear : [],
-      cosmetics: Array.isArray(parsed.cosmetics) ? parsed.cosmetics : [],
       defeatedVillains: Array.isArray(parsed.defeatedVillains) ? parsed.defeatedVillains : [],
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
     };

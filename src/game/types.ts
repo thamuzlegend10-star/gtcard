@@ -139,7 +139,6 @@ export interface PlayerProgress {
   equippedVillainDebuffGear: string | null;
   equippedMask: boolean;   // Super-Dragon Mask (+200 XP)
   equippedBurger: boolean; // BBQ Bacon Burger (+100 Gems)
-  cosmetics: string[];     // Legacy cosmetic names (removed once the Codex uses the backpack)
   backpack: Record<string, number>; // item id -> copies owned (1 or more)
   equipped: Record<ItemKind, string | null>;
   defeatedVillains: string[]; // Unique villain IDs defeated

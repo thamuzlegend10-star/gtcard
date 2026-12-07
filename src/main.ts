@@ -8,7 +8,8 @@ import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
 import { CARD_CATALOG, DECK_PRESETS, getCardById } from './game/cards';
 import { ELEMENTS } from './game/elements';
-import { ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
+import { ACHIEVEMENTS, BASE_ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
+import { COLLECTION_ACHIEVEMENTS } from './game/collection';
 import {
   createBattleState,
   fleeBattle,
@@ -524,6 +525,16 @@ function renderShopView(): string {
   `;
 }
 
+function achCard(a: { id: string; name: string; description: string }): string {
+  const done = progress.achievements.includes(a.id);
+  return `
+    <div class="ach-card ${done ? 'unlocked' : ''}">
+      <strong>${escapeHtml(a.name)}</strong>${done ? '<span class="stamp ach-stamp">EARNED</span>' : ''}
+      <div class="muted">${escapeHtml(a.description)}</div>
+    </div>
+  `;
+}
+
 function renderCodexView(): string {
   const filteredVillains =
     villainFilter === 'ALL'
@@ -598,27 +609,15 @@ function renderCodexView(): string {
                     .join('')}
                 </div>`
               : `<div class="codex-box">
-                  <h3>Achievements (${progress.achievements.length}/${ACHIEVEMENTS.length})</h3>
+                  <h3>Achievements (${progress.achievements.filter((id) => BASE_ACHIEVEMENTS.some((a) => a.id === id)).length}/${BASE_ACHIEVEMENTS.length})</h3>
                   <div class="ach-grid">
-                    ${ACHIEVEMENTS.map((a) => {
-                      const done = progress.achievements.includes(a.id);
-                      return `
-                        <div class="ach-card ${done ? 'unlocked' : ''}">
-                          <strong>${escapeHtml(a.name)}</strong>${done ? '<span class="stamp ach-stamp">EARNED</span>' : ''}
-                          <div class="muted">${escapeHtml(a.description)}</div>
-                        </div>
-                      `;
-                    }).join('')}
+                    ${BASE_ACHIEVEMENTS.map(achCard).join('')}
                   </div>
                 </div>
                 <div class="codex-box">
-                  <h3>Collected Cosmetics (${progress.cosmetics.length})</h3>
-                  <div class="crime-hand-list">
-                    ${
-                      progress.cosmetics.length === 0
-                        ? `<span class="muted">Defeat villains to collect superhero outfits, hair, and portraits.</span>`
-                        : progress.cosmetics.map((c) => `<span class="mini-card-tag">${escapeHtml(c)}</span>`).join('')
-                    }
+                  <h3>Collection (${progress.achievements.filter((id) => COLLECTION_ACHIEVEMENTS.some((a) => a.id === id)).length}/${COLLECTION_ACHIEVEMENTS.length})</h3>
+                  <div class="ach-grid">
+                    ${COLLECTION_ACHIEVEMENTS.map(achCard).join('')}
                   </div>
                 </div>`
         }

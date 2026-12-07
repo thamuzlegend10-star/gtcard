@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { ITEM_CATALOG, itemIdByName } from './items';
-import { loadProgress, migrateLegacyCosmetics, sanitizeBackpack, sanitizeEquipped } from './storage';
+import { loadProgress, migrateLegacyCosmetics, saveProgress, sanitizeBackpack, sanitizeEquipped } from './storage';
 
 const KEY = 'gt_crimefighting_progress_v1';
 let store: Map<string, string>;
@@ -62,5 +62,13 @@ describe('storage backpack', () => {
     const p = loadProgress();
     expect([p.xp, p.gems, p.wins, p.achievements]).toEqual([42, 7, 3, ['crime_fighter']]);
     expect(p.backpack).toEqual({});
+  });
+
+  test('saved progress no longer contains a cosmetics field', () => {
+    store.set(KEY, JSON.stringify({ cosmetics: ['Anubis Mask'] }));
+    saveProgress(loadProgress());
+    const saved = JSON.parse(store.get(KEY)!);
+    expect('cosmetics' in saved).toBe(false);
+    expect(saved.backpack).toEqual({ [id('Anubis Mask')]: 1 });
   });
 });
