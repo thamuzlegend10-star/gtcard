@@ -2,7 +2,9 @@ import { sfx } from '../engine/audio';
 import { SeededRNG } from '../engine/rng';
 import { getCardById } from './cards';
 import { compareElements, ELEMENT_LIST, ELEMENTS, type ElementType } from './elements';
-import { ACHIEVEMENTS, GENERAL_DROPS } from './gear';
+import { addItem, unlockCollectionAchievements } from './collection';
+import { rollVictoryItems } from './drops';
+import { ACHIEVEMENTS } from './gear';
 import type {
   BattleResultSummary,
   BattleState,
@@ -786,6 +788,7 @@ export function fleeBattle(state: BattleState): void {
     xpGained: 0,
     gemsGained: 0,
     drops: [],
+    itemDrops: [],
     newAchievements: [],
   };
 }
@@ -811,12 +814,13 @@ function finalizeBattleIfEnded(
       xpGained: 0,
       gemsGained: 0,
       drops: [],
+      itemDrops: [],
       newAchievements: [],
     };
   }
 }
 
-function grantVictoryRewards(
+export function grantVictoryRewards(
   state: BattleState,
   progress: PlayerProgress,
   rng: SeededRNG,
@@ -850,16 +854,8 @@ function grantVictoryRewards(
     progress.gems += 150;
   }
 
-  // Exclusive or general cosmetic drop
-  if (template.exclusiveCosmetics && template.exclusiveCosmetics.length > 0 && rng.next() < 0.65) {
-    const cosm = rng.pick(template.exclusiveCosmetics);
-    if (!progress.cosmetics.includes(cosm)) progress.cosmetics.push(cosm);
-    drops.push(cosm);
-  } else {
-    const cosm = rng.pick(GENERAL_DROPS);
-    if (!progress.cosmetics.includes(cosm)) progress.cosmetics.push(cosm);
-    drops.push(cosm);
-  }
+  // Item drops go to the backpack
+  const itemDrops = rollVictoryItems(rng, template.tier, template.exclusiveCosmetics).map((id) => addItem(progress, id));
 
   // Achievements check
   const newAchievements: string[] = [];
@@ -870,6 +866,8 @@ function grantVictoryRewards(
       if (found) newAchievements.push(found.name);
     }
   };
+
+  for (const def of unlockCollectionAchievements(progress)) newAchievements.push(def.name);
 
   unlockAch('crime_fighter');
   if (progress.wins >= 100) unlockAch('savior_of_the_city');
@@ -893,6 +891,7 @@ function grantVictoryRewards(
     xpGained,
     gemsGained,
     drops,
+    itemDrops,
     newAchievements,
   };
 }

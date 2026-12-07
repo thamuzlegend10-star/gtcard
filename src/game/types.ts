@@ -97,6 +97,7 @@ export interface BattleResultSummary {
   xpGained: number;
   gemsGained: number;
   drops: string[];
+  itemDrops: ItemDrop[];
   newAchievements: string[];
 }
 
