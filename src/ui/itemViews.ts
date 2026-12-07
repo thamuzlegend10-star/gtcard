@@ -1,5 +1,5 @@
 import { KIND_LABEL, RARITY_LABEL, RARITY_PIPS, getItemById } from '../game/items';
-import type { ItemDef, Rarity } from '../game/items';
+import type { ItemDef, ItemKind, Rarity } from '../game/items';
 import type { ItemDrop } from '../game/types';
 import { escapeHtml } from './html';
 
@@ -57,4 +57,8 @@ export function renderItemDropList(drops: ItemDrop[]): string {
     })
     .join('');
   return rows ? `<ul class="drop-list">${rows}</ul>` : '';
+}
+
+export function filterItems(items: readonly ItemDef[], kind: ItemKind | 'all', rarity: Rarity | 'all'): ItemDef[] {
+  return items.filter((i) => (kind === 'all' || i.kind === kind) && (rarity === 'all' || i.rarity === rarity));
 }

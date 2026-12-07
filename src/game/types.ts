@@ -69,7 +69,7 @@ export interface WorldCrime {
   expiresAtLabel: string; // e.g., "24h"
 }
 
-export type GameView = 'world' | 'deck' | 'shop' | 'codex' | 'battle';
+export type GameView = 'world' | 'deck' | 'shop' | 'backpack' | 'codex' | 'battle';
 export type BattlePhase = 'fighting' | 'victory' | 'defeat' | 'fled';
 
 export interface ActiveProjectile {

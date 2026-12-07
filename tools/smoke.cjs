@@ -6,7 +6,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
-const TABS = ['world', 'deck', 'shop', 'codex'];
+const TABS = ['world', 'deck', 'shop', 'backpack', 'codex'];
 const WORLD_KEY = 'gt_crimefighting_world_crimes_v1';
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
 const BURST_VILLAIN_ID = 'jimmy_snow';
@@ -331,6 +331,86 @@ const checks = {
     });
     await startBattle(page);
     assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
+  async 'backpack-empty'() {
+    const page = await openGame();
+    await gotoTab(page, 'backpack');
+    const text = await page.evaluate(() => document.querySelector('main')?.innerText || '');
+    assert(/0\/63 COLLECTED/i.test(text), 'missing 0/63 progress');
+    assert(/backpack is empty/i.test(text), 'missing empty state');
+    assert((await page.locator('.item-locked').count()) === 63, 'expected 63 locked cards');
+    await page.context().close();
+  },
+
+  async 'backpack-filters'() {
+    const seed = { backpack: { messy_bedhead: 1, striped_rookie_suit: 2, gold_superhero_suit: 1 } };
+    const page = await openGame(1280, 800, { init: seedInit(seed) });
+    await gotoTab(page, 'backpack');
+    assert((await page.locator('.item-card').count()) === 63, 'all filter should show 63 cards');
+    await page.locator('[data-bp-kind="suit"]').click();
+    assert((await page.locator('.item-card').count()) === 11, 'suit filter should show 11 cards');
+    await page.locator('[data-bp-rarity="rare"]').click();
+    assert((await page.locator('.item-card').count()) === 3, 'suit+rare should show 3 cards');
+    assert((await page.locator('.item-card:not(.item-locked)').count()) === 1, 'one owned rare suit expected');
+    await page.locator('[data-bp-kind="all"]').click();
+    await page.locator('[data-bp-rarity="all"]').click();
+    assert((await page.locator('.item-card').count()) === 63, 'resetting filters should restore 63 cards');
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
+  async 'backpack-equip-persists'() {
+    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }) });
+    await gotoTab(page, 'backpack');
+    await page.locator('[data-equip="messy_bedhead"]').click();
+    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'card should now offer UNEQUIP');
+    const stored = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).equipped.hair, PROGRESS_KEY);
+    assert((await stored()) === 'messy_bedhead', 'equip not saved');
+    await page.reload();
+    await page.waitForTimeout(400);
+    await gotoTab(page, 'backpack');
+    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'equip lost after reload');
+    await page.locator('[data-unequip="hair"]').click();
+    assert((await stored()) === null, 'unequip not saved');
+    await page.context().close();
+  },
+
+  async 'backpack-locked'() {
+    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }) });
+    await gotoTab(page, 'backpack');
+    const locked = page.locator('.item-locked').first();
+    assert(/\?\?\?/.test(await locked.innerText()), 'locked card should show ???');
+    assert((await locked.locator('button').count()) === 0, 'locked card should have no button');
+    assert((await page.locator('[data-equip]').count()) === 1, 'only the owned item can be equipped');
+    await page.context().close();
+  },
+
+  async 'backpack-achievement-notice'() {
+    const owned = { messy_bedhead: 1, plain_domino_mask: 1, striped_rookie_suit: 1, bedsheet_cape: 1, blade_fragment: 1, rookie_star: 1 };
+    const eq = { hair: 'messy_bedhead', mask: 'plain_domino_mask', suit: 'striped_rookie_suit', cape: 'bedsheet_cape', weapon: 'blade_fragment' };
+    const page = await openGame(1280, 800, { init: seedInit({ backpack: owned, equipped: eq }) });
+    await gotoTab(page, 'backpack');
+    await page.locator('[data-equip="rookie_star"]').click();
+    const text = await page.evaluate(() => document.querySelector('main')?.innerText || '');
+    assert(/Dressed To Kill/i.test(text), 'achievement notice missing');
+    assert(/First Find/i.test(text), 'First Find should unlock too');
+    await page.context().close();
+  },
+
+  async 'backpack-long-name-390'() {
+    const page = await openGame(390, 844, { init: seedInit({ backpack: { mantle_of_a_thousand_rescues: 1, suit_of_the_last_sunrise: 3 } }) });
+    await gotoTab(page, 'backpack');
+    const r = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.item-card')];
+      const bad = cards.filter((c) => c.scrollWidth > c.clientWidth + 1).length;
+      const cols = new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size;
+      return { bad, cols, page: document.documentElement.scrollWidth, inner: window.innerWidth };
+    });
+    assert(r.bad === 0, `${r.bad} cards overflow horizontally`);
+    assert(r.cols === 1, `expected one column, got ${r.cols}`);
+    assert(r.page <= r.inner, `page scrolls horizontally (${r.page} > ${r.inner})`);
     await page.context().close();
   },
 

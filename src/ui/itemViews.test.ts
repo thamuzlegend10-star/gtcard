@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ITEM_CATALOG, RARITIES, RARITY_PIPS, getItemById, itemIdByName } from '../game/items';
 import type { ItemDef } from '../game/items';
-import { renderItemCard, renderItemDropList, rarityPips, rarityStamp } from './itemViews';
+import { filterItems, renderItemCard, renderItemDropList, rarityPips, rarityStamp } from './itemViews';
 
 const item = (name: string) => getItemById(itemIdByName(name)!)!;
 
@@ -61,5 +61,15 @@ describe('itemViews', () => {
       expect(rarityPips(r).match(/pip-on/g)?.length).toBe(RARITY_PIPS[r]);
       expect(rarityPips(r).match(/<i class="pip/g)?.length).toBe(5);
     }
+  });
+});
+
+describe('filterItems', () => {
+  test('filters by kind and rarity', () => {
+    expect(filterItems(ITEM_CATALOG, 'all', 'all').length).toBe(63);
+    expect(filterItems(ITEM_CATALOG, 'suit', 'all').length).toBe(11);
+    expect(filterItems(ITEM_CATALOG, 'all', 'legendary').length).toBe(3);
+    expect(filterItems(ITEM_CATALOG, 'suit', 'rare').length).toBe(3);
+    expect(filterItems(ITEM_CATALOG, 'badge', 'legendary').length).toBe(0);
   });
 });

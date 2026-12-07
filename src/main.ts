@@ -1,6 +1,8 @@
-import { heroLookFromEquipped } from './game/items';
+import { equipItem, uniqueOwned, unequipItem, unlockCollectionAchievements } from './game/collection';
+import { ITEM_CATALOG, ITEM_KINDS, KIND_LABEL, RARITIES, RARITY_LABEL, getItemById, heroLookFromEquipped } from './game/items';
+import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
-import { renderItemDropList } from './ui/itemViews';
+import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
 import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
@@ -56,6 +58,9 @@ let villainFilter: VillainFilter = 'ALL';
 let battle: BattleState | null = null;
 let battleDrawerOpen = false;
 let shopNotice = '';
+let bpKind: ItemKind | 'all' = 'all';
+let bpRarity: Rarity | 'all' = 'all';
+let bpNotice = '';
 let currentFps = 60;
 let suppressNextClick = false;
 
@@ -149,6 +154,7 @@ function renderTaskbar(): string {
     { id: 'world', label: `WORLD (${worldCrimes.length})` },
     { id: 'deck', label: 'DECK & GEAR' },
     { id: 'shop', label: 'SHOP' },
+    { id: 'backpack', label: 'BACKPACK' },
     { id: 'codex', label: 'CODEX' },
   ];
   return `
@@ -382,6 +388,60 @@ function renderDeckView(): string {
             }
           </div>
         </div>
+      </section>
+    </main>
+  `;
+}
+
+function renderBackpackView(): string {
+  const total = ITEM_CATALOG.length;
+  const owned = uniqueOwned(progress);
+  const slots = ITEM_KINDS.map((kind) => {
+    const item = progress.equipped[kind] ? getItemById(progress.equipped[kind]!) : undefined;
+    return `<div class="bp-slot${item ? ' filled' : ''}">
+      <span class="bp-slot-kind">${KIND_LABEL[kind]}</span>
+      <span class="bp-slot-name">${item ? escapeHtml(item.name) : 'Empty'}</span>
+    </div>`;
+  }).join('');
+  const kindTabs = (['all', ...ITEM_KINDS] as const)
+    .map(
+      (k) =>
+        `<button class="sub-tab ${bpKind === k ? 'active' : ''}" data-bp-kind="${k}">${k === 'all' ? 'ALL' : KIND_LABEL[k]}</button>`,
+    )
+    .join('');
+  const rarityTabs = (['all', ...RARITIES] as const)
+    .map(
+      (r) =>
+        `<button class="sub-tab ${bpRarity === r ? 'active' : ''}" data-bp-rarity="${r}">${r === 'all' ? 'ALL' : RARITY_LABEL[r]}</button>`,
+    )
+    .join('');
+  const shown = filterItems(ITEM_CATALOG, bpKind, bpRarity);
+  const count = (id: string) => progress.backpack[id] ?? 0;
+  const sorted = [...shown].sort((a, b) => Number(count(b.id) > 0) - Number(count(a.id) > 0));
+  const cards = sorted
+    .map((item) =>
+      renderItemCard(item, { count: count(item.id), equipped: progress.equipped[item.kind] === item.id }),
+    )
+    .join('');
+  return `
+    <main class="view-panel view-animate">
+      <section class="gt-dialog view-panel">
+        <div class="section-bar">
+          <h2>BACKPACK</h2>
+          <span class="stamp bp-progress">${owned}/${total} COLLECTED</span>
+        </div>
+        ${bpNotice ? `<div class="codex-box"><strong>${escapeHtml(bpNotice)}</strong></div>` : ''}
+        <div class="bp-slots" aria-label="Equipped items">${slots}</div>
+        ${
+          owned === 0
+            ? `<div class="crime-empty bp-empty"><h3>Your backpack is empty</h3><p class="muted">Win battles to collect items. Villains drop hair, masks, suits, capes, weapons and badges.</p></div>`
+            : ''
+        }
+        <div class="bp-filters">
+          <div class="sub-tabs" aria-label="Filter by kind">${kindTabs}</div>
+          <div class="sub-tabs" aria-label="Filter by rarity">${rarityTabs}</div>
+        </div>
+        <div class="bp-grid">${cards}</div>
       </section>
     </main>
   `;
@@ -730,8 +790,39 @@ function wireEvents(): void {
       if (target) {
         currentView = target;
         shopNotice = '';
+        bpNotice = '';
         renderApp();
       }
+    });
+  });
+
+  const afterBackpackChange = (): void => {
+    const unlocked = unlockCollectionAchievements(progress);
+    bpNotice = unlocked.length > 0 ? `Achievement unlocked: ${unlocked.map((a) => a.name).join(', ')}` : '';
+    saveProgress(progress);
+    renderApp();
+  };
+  document.querySelectorAll<HTMLElement>('[data-bp-kind]').forEach((el) => {
+    el.addEventListener('click', () => {
+      bpKind = (el.dataset.bpKind as ItemKind | 'all') ?? 'all';
+      renderApp();
+    });
+  });
+  document.querySelectorAll<HTMLElement>('[data-bp-rarity]').forEach((el) => {
+    el.addEventListener('click', () => {
+      bpRarity = (el.dataset.bpRarity as Rarity | 'all') ?? 'all';
+      renderApp();
+    });
+  });
+  document.querySelectorAll<HTMLElement>('[data-equip]').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (equipItem(progress, el.dataset.equip ?? '')) afterBackpackChange();
+    });
+  });
+  document.querySelectorAll<HTMLElement>('[data-unequip]').forEach((el) => {
+    el.addEventListener('click', () => {
+      unequipItem(progress, el.dataset.unequip as ItemKind);
+      afterBackpackChange();
     });
   });
 
@@ -960,6 +1051,7 @@ function renderApp(): void {
     if (currentView === 'world') body = renderWorldView();
     else if (currentView === 'deck') body = renderDeckView();
     else if (currentView === 'shop') body = renderShopView();
+    else if (currentView === 'backpack') body = renderBackpackView();
     else body = renderCodexView();
 
     app.innerHTML = renderHeader() + body + renderTaskbar();
