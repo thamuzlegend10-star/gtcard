@@ -983,24 +983,120 @@ h1, h2, h3, p {
 
 @media (max-width: 768px) {
   .battle-topbar {
-    padding: 8px 10px;
+    padding: 6px 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
-  /* Hand becomes a horizontal snap-scroll row */
+  .battle-topbar .action-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .battle-topbar .action-row:first-child {
+    flex: 1;
+  }
+
+  .stage-pill {
+    font-size: 1rem;
+    padding: 4px 8px 2px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The canvas already shows the turn number */
+  .stage-pill-turn,
+  .battle-hint {
+    display: none;
+  }
+
+  .lbl-long {
+    display: none;
+  }
+
+  .battle-topbar .btn {
+    min-height: 44px;
+    min-width: 52px;
+    font-size: 1rem;
+  }
+
+  .battle-shell {
+    gap: 8px;
+  }
+
+  .stage-wrap {
+    min-height: 300px;
+  }
+
+  .latest-strip {
+    font-size: 0.9rem;
+    padding: 6px 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* All five cards visible at once, no scrolling. Tap or drag to play. */
+  .gt-dialog.battle-hand-wrap {
+    padding: 0 0 4px;
+    gap: 4px;
+  }
+
   .battle-hand-grid {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 10px;
-    padding: 10px 2px 8px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding: 4px 2px 6px;
   }
 
   .deck-card,
   .deck-card:nth-child(n) {
-    flex: 0 0 62%;
-    scroll-snap-align: center;
     rotate: 0deg;
     translate: 0 0;
+    align-items: center;
+    text-align: center;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 6px 2px 6px;
+    min-height: 116px;
+    touch-action: none;
+    box-shadow: 3px 3px 0 var(--color-ink);
+  }
+
+  .card-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.58rem;
+    letter-spacing: 0;
+  }
+
+  .card-key {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 1.5rem;
+  }
+
+  .card-status.ready,
+  .card-desc {
+    display: none;
+  }
+
+  .card-top > span:nth-child(3) {
+    font-size: 0.62rem;
+    color: var(--color-danger);
+  }
+
+  .card-name {
+    font-size: 0.76rem;
+    letter-spacing: 0;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
   }
 
   .battle-drawer {

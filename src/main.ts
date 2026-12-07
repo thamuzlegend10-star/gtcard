@@ -636,11 +636,11 @@ function renderBattleView(): string {
       <div class="gt-dialog battle-topbar">
         <div class="action-row">
           <span class="stage-pill">${battle.villainTier}: ${escapeHtml(battle.villainName.toUpperCase())}</span>
-          <span class="stage-pill">TURN ${battle.turn}</span>
+          <span class="stage-pill stage-pill-turn">TURN ${battle.turn}</span>
         </div>
         <div class="action-row">
-          <button class="btn btn-sm" id="btn-toggle-drawer">${battleDrawerOpen ? 'HIDE LOG' : 'LOG & WHEEL'}</button>
-          <button class="btn btn-sm" id="btn-flee">RUN AWAY</button>
+          <button class="btn btn-sm" id="btn-toggle-drawer" aria-label="${battleDrawerOpen ? 'Hide log' : 'Log and wheel'}"><span class="lbl-long">${battleDrawerOpen ? 'HIDE LOG' : 'LOG & WHEEL'}</span><span class="lbl-short">${battleDrawerOpen ? 'HIDE' : 'LOG'}</span></button>
+          <button class="btn btn-sm" id="btn-flee" aria-label="Run away"><span class="lbl-long">RUN AWAY</span><span class="lbl-short">RUN</span></button>
         </div>
       </div>
 
@@ -667,7 +667,7 @@ function renderBattleView(): string {
 
       <section class="gt-dialog battle-hand-wrap">
         <div class="battle-notice">
-          <span>CHOOSE A CARD (KEYS 1–5) · CARD INFO HIDDEN DURING BATTLE</span>
+          <span class="battle-hint">CHOOSE A CARD (KEYS 1–5) · CARD INFO HIDDEN DURING BATTLE</span>
           ${
             !canPlayAny && battle.phase === 'fighting'
               ? `<button class="btn btn-primary btn-sm" id="btn-pass-turn">PASS TURN (NO PLAYABLE CARDS)</button>`
@@ -688,7 +688,7 @@ function renderBattleView(): string {
                   <div class="card-top">
                     <span class="card-key">${idx + 1}</span>
                     <span>${meta.label}</span>
-                    <span>${check.playable ? 'READY' : escapeHtml(check.reason ?? 'LOCKED')}</span>
+                    <span class="card-status${check.playable ? ' ready' : ''}">${check.playable ? 'READY' : escapeHtml(check.reason ?? 'LOCKED')}</span>
                   </div>
                   <div class="card-name">${escapeHtml(card.name)}</div>
                   <div class="card-desc">${card.isPassive ? 'PASSIVE COSMIC' : card.rarity.toUpperCase()}</div>

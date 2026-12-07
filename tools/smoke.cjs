@@ -482,22 +482,47 @@ const checks = {
     await page.context().close();
   },
 
-  async 'hand-swipeable-390'() {
-    // On phones the hand is a horizontal scroller, so cards must let the browser pan horizontally.
+  async 'hand-fits-390'() {
+    // On phones all five cards are visible at once: no horizontal or page scrolling, big tap targets.
+    for (const [w, h] of [[390, 844], [360, 740]]) {
+      const page = await openGame(w, h);
+      const worldTouch = await page.evaluate(() => getComputedStyle(document.querySelector('.crime-card')).touchAction);
+      assert(/pan-y/.test(worldTouch), `.crime-card touch-action is "${worldTouch}", expected pan-y`);
+      await startBattle(page);
+      const info = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('.deck-card')].map((c) => c.getBoundingClientRect());
+        const row = document.querySelector('.deck-card').parentElement;
+        const stage = document.querySelector('#stage-wrap').getBoundingClientRect();
+        return {
+          n: cards.length,
+          inside: cards.every((r) => r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight),
+          minH: Math.min(...cards.map((r) => r.height)),
+          minW: Math.min(...cards.map((r) => r.width)),
+          rowScrolls: row.scrollWidth > row.clientWidth + 1,
+          pageScrolls: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1,
+          stageH: stage.height,
+          buttons: [...document.querySelectorAll('.battle-topbar .btn')].map((b) => b.getBoundingClientRect().height),
+        };
+      });
+      assert(info.n === 5, `expected 5 cards, got ${info.n}`);
+      assert(info.inside, `${w}px: a card is cut off by the screen`);
+      assert(!info.rowScrolls, `${w}px: hand still scrolls sideways`);
+      assert(!info.pageScrolls, `${w}px: battle page scrolls`);
+      assert(info.minH >= 88 && info.minW >= 54, `${w}px: cards too small (${info.minW}x${info.minH})`);
+      assert(info.stageH >= 300, `${w}px: stage too short (${info.stageH})`);
+      assert(info.buttons.every((x) => x >= 44), `${w}px: topbar buttons under 44px (${info.buttons})`);
+      await page.context().close();
+    }
+  },
+
+  async 'hand-tap-plays-390'() {
     const page = await openGame(390, 844);
-    // Non-draggable cards must not block vertical page scrolling either.
-    const worldTouch = await page.evaluate(() => getComputedStyle(document.querySelector('.crime-card')).touchAction);
-    assert(/pan-y/.test(worldTouch), `.crime-card touch-action is "${worldTouch}", expected pan-y`);
     await startBattle(page);
-    const info = await page.evaluate(() => {
-      const row = document.querySelector('.deck-card')?.parentElement;
-      return {
-        scrolls: !!row && row.scrollWidth > row.clientWidth,
-        touch: getComputedStyle(document.querySelector('.deck-card')).touchAction,
-      };
-    });
-    assert(info.scrolls, 'hand row does not scroll horizontally at 390px');
-    assert(/pan-x/.test(info.touch), `.deck-card touch-action is "${info.touch}", expected pan-x`);
+    const before = await page.evaluate(() => document.querySelector('.latest-strip').innerText);
+    await page.locator('.deck-card:not(.disabled)').first().click();
+    await page.waitForTimeout(700);
+    const after = await page.evaluate(() => document.querySelector('.latest-strip')?.innerText || '');
+    assert(after !== before, 'tapping a card did not play a turn');
     await page.context().close();
   },
 

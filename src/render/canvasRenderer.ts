@@ -30,6 +30,57 @@ export function getStageTransform(viewW: number, viewH: number) {
   return { scale, offsetX, offsetY };
 }
 
+/** Phones get their own stage: taller than wide, so characters and text can be drawn bigger. */
+export const COMPACT_MAX_W = 560;
+export const COMPACT_W = 330;
+
+export interface BattleLayout {
+  compact: boolean;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  heroX: number;
+  heroY: number;
+  villainX: number;
+  villainY: number;
+  centerX: number;
+  turnY: number;
+  calloutY: number;
+  calloutSize: number;
+  bubbleW: number;
+  bubbleX: number;
+  bubbleY: number;
+  seenX: number;
+  seenY: number;
+  barW: number;
+}
+
+export function getBattleLayout(viewW: number, viewH: number): BattleLayout {
+  if (viewW >= COMPACT_MAX_W) {
+    const { scale, offsetX, offsetY } = getStageTransform(viewW, viewH);
+    return {
+      compact: false, scale, offsetX, offsetY,
+      heroX: 250, heroY: 175, villainX: 850, villainY: 175,
+      centerX: VIRTUAL_W / 2, turnY: 46, calloutY: 160, calloutSize: 40,
+      bubbleW: 236, bubbleX: 850 - 118, bubbleY: 28, seenX: 850, seenY: 100, barW: 156,
+    };
+  }
+  const scale = viewW / COMPACT_W;
+  const vh = viewH / scale;
+  const heroX = 82;
+  const villainX = COMPACT_W - 82;
+  // Feet stand on the floor line the backdrop draws at 78% of the height; bars and chips sit below the feet.
+  const y0 = Math.max(175, vh * 0.78 - 105);
+  const by = y0 - 147;
+  const bubbleW = 210;
+  return {
+    compact: true, scale, offsetX: 0, offsetY: 0,
+    heroX, heroY: y0, villainX, villainY: y0,
+    centerX: COMPACT_W / 2, turnY: y0 - 78, calloutY: Math.max(24, by - 6), calloutSize: 22,
+    bubbleW, bubbleX: COMPACT_W - 8 - bubbleW - 3, bubbleY: by, seenX: COMPACT_W - 105, seenY: by + 74, barW: 144,
+  };
+}
+
 /** Text with a thick outline so it reads on both paper and ink. */
 function outlinedText(
   ctx: CanvasRenderingContext2D,
@@ -255,23 +306,22 @@ export function renderBattleCanvas(
 
   drawCleanArenaBackdrop(ctx, viewW, viewH);
 
-  const { scale, offsetX, offsetY } = getStageTransform(viewW, viewH);
-  ctx.translate(offsetX, offsetY);
-  ctx.scale(scale, scale);
+  const L = getBattleLayout(viewW, viewH);
+  ctx.translate(L.offsetX, L.offsetY);
+  ctx.scale(L.scale, L.scale);
 
-  const heroX = 250;
-  const heroY = 175;
-  const villainX = 850;
-  const villainY = 175;
+  const { heroX, heroY, villainX, villainY } = L;
 
-  // Center turn indicator
+  // Turn indicator
   ctx.textAlign = 'center';
   ctx.font = `28px ${FONT_DISPLAY}`;
-  outlinedText(ctx, `TURN ${state.turn}`, VIRTUAL_W / 2, 46, COMIC.ink, COMIC.paper, 5);
+  outlinedText(ctx, `TURN ${state.turn}`, L.compact ? heroX : L.centerX, L.turnY, COMIC.ink, COMIC.paper, 5);
 
-  ctx.font = `bold 12px ${FONT_BODY}`;
-  ctx.fillStyle = COMIC.muted;
-  ctx.fillText('SIMULTANEOUS CARD CLASH', VIRTUAL_W / 2, 66);
+  if (!L.compact) {
+    ctx.font = `bold 12px ${FONT_BODY}`;
+    ctx.fillStyle = COMIC.muted;
+    ctx.fillText('SIMULTANEOUS CARD CLASH', L.centerX, 66);
+  }
 
   // Hero character
   ctx.fillStyle = 'rgba(22, 18, 15, 0.28)';
@@ -290,9 +340,9 @@ export function renderBattleCanvas(
 
   drawUniqueHealthBar(
     ctx,
-    heroX - 82,
+    heroX - L.barW / 2,
     heroY + 72,
-    156,
+    L.barW,
     state.player.hp,
     state.player.maxHp,
     HERO_BAR,
@@ -317,15 +367,17 @@ export function renderBattleCanvas(
   }
 
   // Villain tier badge
-  ctx.font = `17px ${FONT_DISPLAY}`;
-  ctx.textAlign = 'center';
-  outlinedText(ctx, state.villainTier, villainX, 17, COMIC.ink, COMIC.paper, 4);
+  if (!L.compact) {
+    ctx.font = `17px ${FONT_DISPLAY}`;
+    ctx.textAlign = 'center';
+    outlinedText(ctx, state.villainTier, villainX, 17, COMIC.ink, COMIC.paper, 4);
+  }
 
   // Villain intent speech bubble (hidden ??? unless Super Speed reveals it)
   {
-    const bx = villainX - 118;
-    const by = 28;
-    const bw = 236;
+    const bx = L.bubbleX;
+    const by = L.bubbleY;
+    const bw = L.bubbleW;
     const bh = 46;
 
     // Ink outline: bubble plus tail, drawn first so the fill sits inside it
@@ -387,14 +439,14 @@ export function renderBattleCanvas(
     const recent = state.villainSeenHistory.slice(-2).join(' | ');
     ctx.font = `bold 11px ${FONT_BODY}`;
     ctx.textAlign = 'center';
-    outlinedText(ctx, `SEEN: ${recent}`, villainX, 100, COMIC.ink, COMIC.paper, 4);
+    outlinedText(ctx, `SEEN: ${recent}`, L.seenX, L.seenY, COMIC.ink, COMIC.paper, 4);
   }
 
   drawUniqueHealthBar(
     ctx,
-    villainX - 78,
+    villainX - L.barW / 2,
     villainY + 72,
-    156,
+    L.barW,
     state.villain.hp,
     state.villain.maxHp,
     VILLAIN_BAR,
@@ -427,7 +479,9 @@ export function renderBattleCanvas(
     ctx.globalAlpha = Math.max(0, ft.alpha);
     ctx.font = `28px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    outlinedText(ctx, ft.text, ft.x, ft.y, ft.color, COMIC.ink, 6);
+    const fx = L.compact ? (ft.x > VIRTUAL_W / 2 ? villainX + (ft.x - 850) : heroX + (ft.x - 250)) : ft.x;
+    const fy = L.compact ? heroY + (ft.y - 175) : ft.y;
+    outlinedText(ctx, ft.text, fx, fy, ft.color, COMIC.ink, 6);
     ctx.restore();
   }
 
@@ -435,9 +489,9 @@ export function renderBattleCanvas(
   if (state.calloutTimer > 0 && state.callout) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.calloutTimer * 1.4);
-    ctx.font = `40px ${FONT_DISPLAY}`;
+    ctx.font = `${L.calloutSize}px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    outlinedText(ctx, state.callout, VIRTUAL_W / 2, 160, state.calloutColor, COMIC.ink, 8);
+    outlinedText(ctx, state.callout, L.centerX, L.calloutY, state.calloutColor, COMIC.ink, L.compact ? 6 : 8);
     ctx.restore();
   }
 
