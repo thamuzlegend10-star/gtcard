@@ -175,3 +175,13 @@ export function itemIdByName(name: string): string | undefined {
 export function emptyEquipped(): Record<ItemKind, string | null> {
   return { hair: null, mask: null, suit: null, cape: null, weapon: null, badge: null };
 }
+
+export function heroLookFromEquipped(equipped: Record<ItemKind, string | null>): Partial<Record<ItemKind, ItemLook>> {
+  const look: Partial<Record<ItemKind, ItemLook>> = {};
+  for (const kind of ITEM_KINDS) {
+    const id = equipped[kind];
+    const item = id ? BY_ID.get(id) : undefined;
+    if (item && item.kind === kind) look[kind] = item.look;
+  }
+  return look;
+}

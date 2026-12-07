@@ -103,3 +103,16 @@ describe('item catalog', () => {
     expect(itemIdByName('nope')).toBeUndefined();
   });
 });
+
+describe('heroLookFromEquipped', () => {
+  test('keeps valid slots, ignores null, unknown and wrong-kind ids', async () => {
+    const { heroLookFromEquipped, emptyEquipped } = await import('./items');
+    const eq = emptyEquipped();
+    eq.hair = itemIdByName('Fire Punk Hair')!;
+    eq.mask = 'nope';
+    eq.cape = itemIdByName('Fire Punk Hair')!;
+    const look = heroLookFromEquipped(eq);
+    expect(Object.keys(look)).toEqual(['hair']);
+    expect(look.hair?.shape).toBe('spikes');
+  });
+});

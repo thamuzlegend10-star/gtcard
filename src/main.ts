@@ -1,3 +1,4 @@
+import { heroLookFromEquipped } from './game/items';
 import { escapeHtml } from './ui/html';
 import { renderItemDropList } from './ui/itemViews';
 import './style.css';
@@ -1096,7 +1097,7 @@ function loop(ts: number): void {
 
   if (currentView === 'battle' && battle && canvasCtx) {
     stepBattleAnimations(battle, dt);
-    renderBattleCanvas(canvasCtx, battle, viewW, viewH);
+    renderBattleCanvas(canvasCtx, battle, viewW, viewH, heroLookFromEquipped(progress.equipped));
   }
   requestAnimationFrame(loop);
 }

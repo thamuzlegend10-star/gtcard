@@ -1,4 +1,8 @@
 import type { CardElement } from '../game/elements';
+import { drawBadge, drawCape, drawHair, drawMask, drawSuitPattern, drawWeapon } from './heroOverlays';
+import type { HeroLook } from './heroOverlays';
+
+export type { HeroLook } from './heroOverlays';
 
 /** Comic palette shared by the battle canvas. Mirrors replica/design/tokens.css. */
 export const COMIC = {
@@ -138,10 +142,12 @@ function hardShadow(ctx: CanvasRenderingContext2D, path: () => void, dx = 4, dy 
 /**
  * Draws the Hero as an ink-outlined comic shield crest.
  */
-export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, look: HeroLook = {}): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
+
+  if (look.cape) drawCape(ctx, look.cape);
 
   const shield = (): void => {
     ctx.beginPath();
@@ -155,11 +161,13 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   };
 
   hardShadow(ctx, shield);
-  ctx.fillStyle = COMIC.surface;
+  ctx.fillStyle = look.suit ? look.suit.c1 : COMIC.surface;
   ctx.strokeStyle = COMIC.ink;
   ctx.lineWidth = 4;
   shield();
   ctx.fill();
+  if (look.suit) drawSuitPattern(ctx, look.suit, shield);
+  shield();
   ctx.stroke();
 
   // Inner trim line
@@ -174,6 +182,8 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   ctx.closePath();
   ctx.stroke();
 
+  if (look.weapon) drawWeapon(ctx, look.weapon);
+
   // Head
   ctx.fillStyle = COMIC.paper;
   ctx.lineWidth = 3;
@@ -182,7 +192,12 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   ctx.fill();
   ctx.stroke();
 
-  // Mask: ink band with paper eye slits
+  if (look.hair) drawHair(ctx, look.hair);
+
+  // Mask: ink band with paper eye slits (replaced by an equipped mask)
+  if (look.mask) {
+    drawMask(ctx, look.mask);
+  } else {
   ctx.fillStyle = COMIC.ink;
   ctx.beginPath();
   ctx.roundRect(-20, -15, 40, 13, 5);
@@ -200,6 +215,7 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   ctx.lineTo(13, -5);
   ctx.closePath();
   ctx.fill();
+  }
 
   // Collar chevron
   ctx.fillStyle = COMIC.accent;
@@ -214,6 +230,8 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  if (look.badge) drawBadge(ctx, look.badge);
 
   ctx.restore();
 }

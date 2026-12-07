@@ -45,6 +45,40 @@ async function startBattle(page) {
   await page.waitForTimeout(500);
 }
 
+
+const SEED_FLAG = '__seededProgress';
+// Merge `partial` into the stored progress once, before the game boots. Also seeds one crime so a battle can start.
+function seedInit(partial) {
+  return {
+    fn: ([progressKey, crimesKey, villainId, part, flag]) => {
+      if (localStorage.getItem(flag)) return;
+      localStorage.setItem(progressKey, JSON.stringify(part));
+      localStorage.setItem(crimesKey, JSON.stringify([{ uid: 'smoke-1', villainId, source: 'henchman', expiresAtLabel: '24h' }]));
+      localStorage.setItem(flag, '1');
+    },
+    arg: [PROGRESS_KEY, WORLD_KEY, BURST_VILLAIN_ID, partial, SEED_FLAG],
+  };
+}
+
+const LOOK_SEED = {
+  backpack: { messy_bedhead: 1, plain_domino_mask: 1, striped_rookie_suit: 1, bedsheet_cape: 1, blade_fragment: 1, rookie_star: 1 },
+};
+const LOOK_EQUIPPED = { hair: 'messy_bedhead', mask: 'plain_domino_mask', suit: 'striped_rookie_suit', cape: 'bedsheet_cape', weapon: 'blade_fragment', badge: 'rookie_star' };
+
+async function heroPixels(page) {
+  return page.evaluate(() => {
+    const c = document.querySelector('canvas');
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    const scale = Math.min(W / 1100, H / 340);
+    const ox = (W - 1100 * scale) / 2, oy = (H - 340 * scale) / 2;
+    const bx = Math.max(0, Math.floor(ox + (250 - 95) * scale));
+    const by = Math.max(0, Math.floor(oy + (175 - 85) * scale));
+    const bw = Math.min(Math.ceil(190 * scale), W - bx), bh = Math.min(Math.ceil(145 * scale), H - by);
+    return Array.from(ctx.getImageData(bx, by, bw, bh).data);
+  });
+}
+
 const checks = {
   async boots() {
     const page = await openGame();
@@ -270,6 +304,33 @@ const checks = {
       if (peak > 150) break;
     }
     assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak})`);
+    await page.context().close();
+  },
+
+  async 'hero-look'() {
+    const plain = await openGame(1280, 800, { init: seedInit({}) });
+    await startBattle(plain);
+    const dressed = await openGame(1280, 800, { init: seedInit({ ...LOOK_SEED, equipped: LOOK_EQUIPPED }) });
+    await startBattle(dressed);
+    const a = await heroPixels(plain);
+    const b = await heroPixels(dressed);
+    assert(a.length === b.length, 'hero boxes differ in size');
+    let diff = 0;
+    for (let k = 0; k < a.length; k += 4) {
+      if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 72) diff++;
+    }
+    assert(diff > 400, `equipped hero barely differs from default (${diff} px)`);
+    assert(dressed.errors.length === 0, dressed.errors.join(' | '));
+    await plain.context().close();
+    await dressed.context().close();
+  },
+
+  async 'hero-look-unknown-id'() {
+    const page = await openGame(1280, 800, {
+      init: seedInit({ equipped: { hair: 'nope', mask: 5, suit: 'blade_fragment' }, backpack: { blade_fragment: 1 } }),
+    });
+    await startBattle(page);
+    assert(page.errors.length === 0, page.errors.join(' | '));
     await page.context().close();
   },
 

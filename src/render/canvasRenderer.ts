@@ -9,6 +9,7 @@ import {
   drawVectorElementEmblem,
   drawVillainLogoCharacter,
 } from './vectorEmblems';
+import type { HeroLook } from './heroOverlays';
 
 export const VIRTUAL_W = 1100;
 export const VIRTUAL_H = 340;
@@ -242,6 +243,7 @@ export function renderBattleCanvas(
   state: BattleState,
   viewW: number,
   viewH: number,
+  look: HeroLook = {},
 ): void {
   ctx.save();
 
@@ -280,10 +282,10 @@ export function renderBattleCanvas(
   if (state.playerFlashTimer > 0) {
     ctx.save();
     ctx.globalAlpha = 0.65;
-    drawHeroLogoCharacter(ctx, heroX, heroY);
+    drawHeroLogoCharacter(ctx, heroX, heroY, look);
     ctx.restore();
   } else {
-    drawHeroLogoCharacter(ctx, heroX, heroY);
+    drawHeroLogoCharacter(ctx, heroX, heroY, look);
   }
 
   drawUniqueHealthBar(
