@@ -1,3 +1,5 @@
+import { escapeHtml } from './ui/html';
+import { renderItemDropList } from './ui/itemViews';
 import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
@@ -60,14 +62,6 @@ const rng = new SeededRNG(Date.now());
 
 if (worldCrimes.length === 0 && progress.crimeWaves > 0) {
   spawnCrimeWave(false);
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }
 
 function isCardUnlocked(card: CardDef): boolean {
@@ -669,6 +663,11 @@ function renderSummaryModal(): string {
               ? `<div><strong>XP Gained:</strong> +${s.xpGained} XP</div>
                  <div><strong>Gems Gained:</strong> +${s.gemsGained} Gems</div>
                  <div><strong>Drops:</strong> ${s.drops.length > 0 ? s.drops.map(escapeHtml).join(', ') : 'None'}</div>
+                 ${
+                   s.itemDrops.length > 0
+                     ? `<div class="summary-items"><strong>Items:</strong>${renderItemDropList(s.itemDrops)}</div>`
+                     : ''
+                 }
                  ${
                    s.newAchievements.length > 0
                      ? `<div><strong>New Achievements:</strong> ${s.newAchievements.map(escapeHtml).join(', ')}</div>`
