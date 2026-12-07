@@ -450,7 +450,6 @@ h1, h2, h3, p {
   padding: 9px 10px;
   background: var(--color-surface);
   border: var(--border-w) solid var(--color-ink);
-  border-left: 10px solid var(--el-color, var(--color-ink));
   border-radius: var(--radius);
   box-shadow: 3px 3px 0 var(--color-ink);
   color: var(--color-text);
@@ -470,11 +469,12 @@ h1, h2, h3, p {
 }
 
 .slot-num {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  border: var(--border-w) solid var(--color-ink);
   border-radius: 50%;
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--el-color, var(--color-ink));
+  color: var(--color-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -519,11 +519,11 @@ h1, h2, h3, p {
 .armory-card {
   min-width: 0;
   text-align: left;
-  padding: 12px 12px 12px 18px;
+  padding: 12px;
   background: var(--color-surface);
   border: var(--border-w) solid var(--color-ink);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-hard);
+  box-shadow: 4px 4px 0 var(--color-ink), 8px 8px 0 var(--el-color, var(--color-ink));
   color: var(--color-text);
   font-family: var(--font-body);
   cursor: pointer;
@@ -532,17 +532,6 @@ h1, h2, h3, p {
   gap: 8px;
   position: relative;
   transition: transform 0.1s ease;
-}
-
-.armory-card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 8px;
-  border-right: 2px solid var(--color-ink);
-  background: repeating-linear-gradient(135deg, var(--el-color, var(--color-ink)) 0 6px, var(--color-paper) 6px 9px);
 }
 
 .armory-card:hover:not(:disabled) {
@@ -558,10 +547,6 @@ h1, h2, h3, p {
   color: var(--color-text-muted);
   cursor: not-allowed;
   box-shadow: 2px 2px 0 var(--color-ink);
-}
-
-.armory-card.locked::before {
-  filter: grayscale(1);
 }
 
 .armory-top {
@@ -844,12 +829,11 @@ h1, h2, h3, p {
 /* Narration caption */
 .latest-strip {
   flex-shrink: 0;
-  padding: 8px 14px 8px 18px;
+  padding: 8px 14px;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface-inset);
-  border-left: 12px solid var(--color-accent);
   overflow-wrap: anywhere;
 }
 
@@ -913,10 +897,9 @@ h1, h2, h3, p {
 .deck-card {
   min-width: 0;
   text-align: left;
-  padding: 8px 12px 10px;
+  padding: 10px 12px;
   background: var(--color-surface);
   border: var(--border-w) solid var(--color-ink);
-  border-top: 12px solid var(--el-color, var(--color-ink));
   border-radius: var(--radius);
   box-shadow: var(--shadow-hard);
   color: var(--color-text);
@@ -965,8 +948,15 @@ h1, h2, h3, p {
 
 .card-key {
   grid-area: key;
+  display: inline-grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  background: var(--el-color, var(--color-paper));
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: var(--radius);
   font-family: var(--font-display);
-  font-size: 2.4rem;
+  font-size: 1.9rem;
   line-height: 1;
   color: var(--color-ink);
 }
