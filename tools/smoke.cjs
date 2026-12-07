@@ -9,6 +9,7 @@ const URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
 const TABS = ['world', 'deck', 'shop', 'codex'];
 const WORLD_KEY = 'gt_crimefighting_world_crimes_v1';
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
+const BURST_VILLAIN_ID = 'jimmy_snow';
 
 let browser;
 
@@ -213,7 +214,18 @@ const checks = {
   },
 
   async 'canvas-burst'() {
-    const page = await openGame();
+    // Fight a fixed low-tier villain so the check does not depend on the random world:
+    // some villains cancel every hit for many turns, and then no burst is due.
+    const page = await openGame(1280, 800, {
+      init: {
+        fn: ([crimesKey, villainId]) => {
+          if (localStorage.getItem('__seededBurst')) return;
+          localStorage.setItem(crimesKey, JSON.stringify([{ uid: 'smoke-1', villainId, source: 'henchman', expiresAtLabel: '24h' }]));
+          localStorage.setItem('__seededBurst', '1');
+        },
+        arg: [WORLD_KEY, BURST_VILLAIN_ID],
+      },
+    });
     await startBattle(page);
     // Watch only the two burst zones, once per animation frame inside the page, so the 250ms
     // hit flash cannot slip between polls. Counts accent-colored pixels (#e8512a).
