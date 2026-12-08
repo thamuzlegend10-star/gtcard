@@ -37,14 +37,14 @@
   --el-cosmic: #6b8bef;
 
   /* Type */
-  --font-display: 'Bangers', Impact, 'Arial Narrow', sans-serif;
-  --font-body: 'Outfit', system-ui, sans-serif;
+  --font-display: 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif;
+  --font-body: 'Nunito', 'Poppins', system-ui, sans-serif;
   --font-pixel: var(--font-body); /* legacy name still referenced by older rules */
 
   /* Shape */
   --border-w: 3px;
-  --radius: 6px;
-  --shadow-hard: 4px 4px 0 var(--color-ink);
+  --radius: 12px;
+  --shadow-hard: 4px 5px 0 var(--color-ink);
 
   /* Spacing scale */
   --space-1: 4px;

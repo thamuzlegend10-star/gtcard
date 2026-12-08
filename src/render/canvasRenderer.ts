@@ -14,8 +14,8 @@ import type { HeroLook } from './heroOverlays';
 export const VIRTUAL_W = 1100;
 export const VIRTUAL_H = 340;
 
-const FONT_DISPLAY = '"Bangers", Impact, "Arial Narrow", sans-serif';
-const FONT_BODY = '"Outfit", system-ui, sans-serif';
+const FONT_DISPLAY = '"Lilita One", "Archivo Black", Impact, sans-serif';
+const FONT_BODY = '"Nunito", "Poppins", system-ui, sans-serif';
 
 /** The game sets flash timers to this many seconds when a hit lands. */
 const HIT_FLASH_SECONDS = 0.25;
