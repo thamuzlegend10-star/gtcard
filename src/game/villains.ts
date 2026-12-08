@@ -29,7 +29,7 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     hand: ['heat_vision', 'incinerate', 'flame_on', 'liquify', 'overheat'],
     exclusiveCosmetics: ['Fire Punk Hair'],
     strategyHint: 'All Fire hand. Alternate Frozen Mirror and Ice Shards.',
-    accentColor: '#e03131',
+    accentColor: '#e5484d',
   },
   {
     id: 'jimmy_snow',
@@ -116,7 +116,7 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     hand: 'random5',
     exclusiveCosmetics: ['Anubis Mask', 'Blanket Cape'],
     strategyHint: 'Five random cards! Bring Super Speed and all 4 elements to counter her.',
-    accentColor: '#7950f2',
+    accentColor: '#6b8bef',
   },
   {
     id: 'z_everett_koop',
@@ -244,7 +244,7 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     eventWeek: 'Harvest Festival',
     summonItemName: 'Harvest Horn',
     strategyHint: '20 Life + Life Harvest! Frost Breath + Frozen Mirror, watching out for Megawatt Pulse.',
-    accentColor: '#9c36b5',
+    accentColor: '#5b7be8',
   },
 ];
 

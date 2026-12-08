@@ -173,9 +173,11 @@ h1, h2, h3, p {
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .btn:hover:not(:disabled) {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--color-ink);
+}
 }
 
 .btn:active:not(:disabled) {
@@ -232,8 +234,10 @@ h1, h2, h3, p {
   cursor: pointer;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .sub-tab:hover {
   background: var(--color-surface);
+}
 }
 
 .sub-tab.active {
@@ -458,8 +462,10 @@ h1, h2, h3, p {
   transition: transform 0.1s ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .slot-card:hover {
   transform: translate(-1px, -1px);
+}
 }
 
 .slot-card.selected {
@@ -534,8 +540,10 @@ h1, h2, h3, p {
   transition: transform 0.1s ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .armory-card:hover:not(:disabled) {
   transform: translate(-2px, -2px);
+}
 }
 
 .armory-card.in-deck {
@@ -543,7 +551,7 @@ h1, h2, h3, p {
 }
 
 .armory-card.locked {
-  background: #d8d2c4;
+  background: var(--color-neutral);
   color: var(--color-text-muted);
   cursor: not-allowed;
   box-shadow: 2px 2px 0 var(--color-ink);
@@ -911,13 +919,15 @@ h1, h2, h3, p {
   transition: translate 0.14s ease, rotate 0.14s ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .deck-card:hover:not(:disabled) {
   translate: 0 -8px;
   rotate: 0deg;
 }
+}
 
 .deck-card.disabled {
-  background: #d8d2c4;
+  background: var(--color-neutral);
   color: var(--color-text-muted);
   cursor: not-allowed;
   box-shadow: 2px 2px 0 var(--color-ink);
@@ -1063,7 +1073,7 @@ h1, h2, h3, p {
     gap: 4px;
     padding: 6px 2px 6px;
     min-height: 116px;
-    touch-action: none;
+    touch-action: manipulation;
     box-shadow: 3px 3px 0 var(--color-ink);
   }
 
@@ -1108,7 +1118,7 @@ h1, h2, h3, p {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(22, 18, 15, 0.7);
+  background: var(--color-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1187,7 +1197,7 @@ h1, h2, h3, p {
 
 /* Hand cards are drag sources, but the phone hand row also scrolls horizontally. */
 .deck-card {
-  touch-action: pan-x;
+  touch-action: manipulation;
 }
 
 .crime-card:nth-child(1), .armory-card:nth-child(1), .shop-item:nth-child(1), .deck-card:nth-child(1) { --i: 0; }
@@ -1273,7 +1283,7 @@ h1, h2, h3, p {
   font-size: 1.6rem;
   letter-spacing: 0.08em;
   color: var(--color-ink);
-  background: rgba(244, 236, 216, 0.82);
+  background: var(--color-veil-paper);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -1284,7 +1294,7 @@ h1, h2, h3, p {
 }
 
 .stage-wrap.drop-hover .arena-drop-banner {
-  background: rgba(141, 219, 155, 0.85);
+  background: var(--color-veil-success);
 }
 
 /* Sleek Tactical Taskbar */
@@ -1353,13 +1363,17 @@ h1, h2, h3, p {
   transition: color 0.15s ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .taskbar-tab:hover {
   color: var(--color-accent);
 }
+}
 
+@media (hover: hover) and (pointer: fine) {
 .taskbar-tab.active,
 .taskbar-tab.active:hover {
   color: var(--color-on-accent);
+}
 }
 
 .gt-taskbar .taskbar-tab:focus-visible,
@@ -1389,8 +1403,10 @@ h1, h2, h3, p {
   box-shadow: 3px 3px 0 var(--color-paper);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .gt-taskbar .btn:hover:not(:disabled) {
   box-shadow: 4px 4px 0 var(--color-paper);
+}
 }
 
 .gt-taskbar .btn:active:not(:disabled) {
@@ -1492,10 +1508,10 @@ h1, h2, h3, p {
   box-shadow: 2px 2px 0 var(--color-ink);
 }
 
-.rarity-common { background: #d9d2c4; }
-.rarity-uncommon { background: #8ddb9b; }
-.rarity-rare { background: #7fd3df; }
-.rarity-epic { background: #e8c75a; }
+.rarity-common { background: var(--rarity-common); }
+.rarity-uncommon { background: var(--rarity-uncommon); }
+.rarity-rare { background: var(--rarity-rare); }
+.rarity-epic { background: var(--rarity-epic); }
 .rarity-legendary { background: var(--color-accent); }
 
 .new-stamp {
@@ -1622,9 +1638,9 @@ h1, h2, h3, p {
   background-size: var(--halftone-size);
 }
 
-.rarity-border-uncommon { border-color: var(--color-ink); border-bottom-width: 7px; border-bottom-color: #2f9e44; }
-.rarity-border-rare { border-bottom-width: 7px; border-bottom-color: #1098ad; }
-.rarity-border-epic { border-bottom-width: 7px; border-bottom-color: #c9a227; }
+.rarity-border-uncommon { border-color: var(--color-ink); border-bottom-width: 7px; border-bottom-color: var(--el-muscle); }
+.rarity-border-rare { border-bottom-width: 7px; border-bottom-color: var(--el-ice); }
+.rarity-border-epic { border-bottom-width: 7px; border-bottom-color: var(--rarity-epic); }
 .rarity-border-legendary { border-bottom-width: 7px; border-bottom-color: var(--color-accent); }
 
 .item-locked {
@@ -1691,5 +1707,227 @@ h1, h2, h3, p {
   }
   .bp-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* ===== Phone layout: slim header, bottom nav, big tap targets ===== */
+.only-mobile { display: none; }
+.lbl-short { display: none; }
+
+@media (max-width: 768px) {
+  #app {
+    padding: 8px 10px 0;
+    gap: 8px;
+  }
+
+  .hide-mobile { display: none !important; }
+  .only-mobile { display: inline-flex; }
+  .lbl-long { display: none; }
+
+  /* Header: one slim row */
+  .gt-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .brand h1 {
+    font-size: 1rem;
+    padding: 5px 8px 3px;
+    box-shadow: 3px 3px 0 var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .hud-stats {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .gt-header .stat-pill {
+    font-size: 0.8rem;
+    padding: 4px 6px 3px;
+  }
+
+  .lbl-short { display: inline; }
+
+  .hud-stats .btn {
+    white-space: nowrap;
+    min-height: 40px;
+    min-width: 48px;
+    padding: 6px 8px 5px;
+    font-size: 0.85rem;
+  }
+
+  /* Bottom nav: five equal, thumb-sized tabs */
+  .gt-taskbar {
+    padding: 0;
+    margin: 0 -10px;
+    width: calc(100% + 20px);
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .taskbar-left {
+    gap: 0;
+  }
+
+  .taskbar-right,
+  .taskbar-indicator,
+  .taskbar-brand {
+    display: none;
+  }
+
+  .taskbar-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .taskbar-tab {
+    min-height: 56px;
+    padding: 8px 2px 6px;
+    font-size: 0.82rem;
+    letter-spacing: 0;
+    border-radius: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+
+  .taskbar-tab.active {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .tab-count {
+    display: none;
+  }
+
+  /* Headings: no ghost shadow, one clean line */
+  .section-bar h2 {
+    font-size: 1.35rem;
+    text-shadow: none;
+    border-bottom: 4px solid var(--color-accent);
+    padding-bottom: 2px;
+  }
+
+  /* Tap targets */
+  .btn,
+  .sub-tab {
+    min-height: 44px;
+  }
+
+  .sub-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .sub-tabs {
+    flex-shrink: 0;
+  }
+
+  .sub-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .preset-row {
+    flex-wrap: nowrap !important;
+    display: flex !important;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+
+  .preset-row .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .section-bar .action-row .btn {
+    white-space: nowrap;
+    font-size: 0.9rem;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  /* World: one-line hero strip, big fight buttons */
+  .loadout-strip {
+    flex-wrap: nowrap;
+    padding: 0 0 8px;
+    gap: 6px;
+  }
+
+  .loadout-items {
+    flex-wrap: wrap;
+    flex: 1;
+    gap: 6px;
+  }
+
+  .mini-card-tag {
+    display: none;
+  }
+
+  .section-bar .action-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .crime-card .btn,
+  .crime-card .btn-primary {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.15rem;
+  }
+
+  /* Deck: five numbered slot tiles in one row, picker below */
+  .deck-layout {
+    gap: 10px;
+  }
+
+  .deck-sidebar {
+    flex-direction: row;
+    gap: 6px;
+    padding: 4px 2px 10px;
+    border-bottom-width: 5px;
+  }
+
+  .slot-card {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 64px;
+    padding: 6px 2px;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .slot-card .slot-name {
+    font-size: 0.66rem;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+
+  .slot-card .slot-meta {
+    display: none;
+  }
+
+  .slot-card.selected {
+    transform: none;
+    box-shadow: 3px 3px 0 var(--color-ink);
+    outline: 3px solid var(--color-ink);
   }
 }

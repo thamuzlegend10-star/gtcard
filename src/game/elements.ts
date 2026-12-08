@@ -14,7 +14,7 @@ export const ELEMENTS: Record<CardElement, ElementMeta> = {
   fire: {
     id: 'fire',
     label: 'FIRE',
-    color: '#e03131',
+    color: '#e5484d',
     darkColor: '#8c1818',
     emoji: 'F',
     beats: 'muscle',
@@ -46,8 +46,8 @@ export const ELEMENTS: Record<CardElement, ElementMeta> = {
   cosmic: {
     id: 'cosmic',
     label: 'COSMIC',
-    color: '#7950f2',
-    darkColor: '#4828a3',
+    color: '#6b8bef',
+    darkColor: '#2b3f9e',
     emoji: 'C',
     beats: null,
   },

@@ -141,10 +141,10 @@ function renderHeader(): string {
 
       <div class="hud-stats">
         <span class="stat-pill stat-gems">${progress.gems} GEMS</span>
-        <span class="stat-pill">${progress.xp} XP · ${escapeHtml(rank)}</span>
-        <span class="stat-pill">${progress.wins} WINS</span>
-        <span class="fps-badge" id="fps-badge">${currentFps} FPS</span>
-        <button class="btn btn-sm" id="btn-sfx" aria-pressed="${!sfx.muted}">${!sfx.muted ? 'SFX: ON' : 'SFX: OFF'}</button>
+        <span class="stat-pill hide-mobile">${progress.xp} XP · ${escapeHtml(rank)}</span>
+        <span class="stat-pill hide-mobile">${progress.wins} WINS</span>
+        <span class="fps-badge hide-mobile" id="fps-badge">${currentFps} FPS</span>
+        <button class="btn btn-sm" id="btn-sfx" aria-pressed="${!sfx.muted}" aria-label="Sound effects ${!sfx.muted ? 'on' : 'off'}"><span class="lbl-long">${!sfx.muted ? 'SFX: ON' : 'SFX: OFF'}</span><span class="lbl-short">${!sfx.muted ? 'SFX' : 'MUTED'}</span></button>
       </div>
     </header>
   `;
@@ -152,8 +152,8 @@ function renderHeader(): string {
 
 function renderTaskbar(): string {
   const tabs: { id: GameView; label: string }[] = [
-    { id: 'world', label: `WORLD (${worldCrimes.length})` },
-    { id: 'deck', label: 'DECK & GEAR' },
+    { id: 'world', label: `WORLD<span class="tab-count"> (${worldCrimes.length})</span>` },
+    { id: 'deck', label: 'DECK<span class="lbl-long"> & GEAR</span>' },
     { id: 'shop', label: 'SHOP' },
     { id: 'backpack', label: 'BACKPACK' },
     { id: 'codex', label: 'CODEX' },
@@ -191,6 +191,7 @@ function renderWorldView(): string {
       <section class="gt-dialog loadout-strip">
         <div class="loadout-items">
           <span class="stat-pill">HERO LIFE: ${10 + playerHpBonus}</span>
+          <span class="stat-pill only-mobile">${progress.xp} XP</span>
           ${villainDebuff ? `<span class="stat-pill">VILLAIN -2 LIFE</span>` : ''}
           ${equippedDeck
             .map((id) => {
@@ -199,7 +200,7 @@ function renderWorldView(): string {
             })
             .join('')}
         </div>
-        <button class="btn btn-sm" data-nav="deck">EDIT HAND & GEAR</button>
+        <button class="btn btn-sm" data-nav="deck">EDIT HAND<span class="lbl-long"> & GEAR</span></button>
       </section>
 
       <section class="gt-dialog view-panel">
@@ -284,9 +285,9 @@ function renderDeckView(): string {
         <div class="section-bar">
           <div>
             <h2>5-CARD HAND & GEAR</h2>
-            <p class="muted">Select a slot on the left, then pick a card on the right. Read card INFO here—it is hidden in battle!</p>
+            <p class="muted">Tap a slot, then pick a card. Read card INFO here, it is hidden in battle!</p>
           </div>
-          <div class="action-row">
+          <div class="action-row preset-row">
             ${DECK_PRESETS.map(
               (p) => `<button class="btn btn-sm" data-preset="${p.id}">${escapeHtml(p.name)}</button>`,
             ).join('')}

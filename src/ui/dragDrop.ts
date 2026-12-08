@@ -33,6 +33,8 @@ export function attachPointerDrag<T>(config: DragConfig<T>): void {
 
   element.addEventListener('pointerdown', (ev: PointerEvent) => {
     if (ev.button !== 0 || element.hasAttribute('disabled')) return;
+    // Touch scrolls and taps. Dragging from a touch start made the drop overlay and ghost pop up while scrolling.
+    if (ev.pointerType === 'touch') return;
 
     const startX = ev.clientX;
     const startY = ev.clientY;
@@ -63,12 +65,21 @@ export function attachPointerDrag<T>(config: DragConfig<T>): void {
       });
     };
 
-    const onUp = (upEv: PointerEvent) => {
+    const cleanup = (): void => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
       element.classList.remove('is-dragging');
       ghost.style.transform = 'translate3d(-9999px, -9999px, 0)';
       targets.forEach((t) => t.classList.remove('drop-ready', 'drop-hover'));
+    };
+
+    const onCancel = (): void => {
+      cleanup();
+    };
+
+    const onUp = (upEv: PointerEvent) => {
+      cleanup();
 
       if (!dragging) return;
       onDragEnd?.();
@@ -81,5 +92,6 @@ export function attachPointerDrag<T>(config: DragConfig<T>): void {
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
   });
 }

@@ -446,6 +446,84 @@ const checks = {
     }
   },
 
+  async 'touch-scroll-no-popup'() {
+    const page = await openGame(390, 780);
+    await gotoTab(page, 'deck');
+    const fire = (type, pointerType, x, y) =>
+      page.evaluate(([type, pointerType, x, y]) => {
+        const card = document.querySelector('.armory-card');
+        const target = type === 'pointerdown' ? card : window;
+        target.dispatchEvent(new PointerEvent(type, { pointerType, button: 0, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
+      }, [type, pointerType, x, y]);
+    const state = () =>
+      page.evaluate(() => ({
+        ready: document.querySelectorAll('.drop-ready').length,
+        ghost: document.querySelector('#drag-ghost')?.textContent || '',
+      }));
+    // A touch that starts on a card and scrolls must not show the drag ghost or drop highlights.
+    await fire('pointerdown', 'touch', 100, 500);
+    await fire('pointermove', 'touch', 100, 460);
+    await fire('pointermove', 'touch', 100, 400);
+    let s = await state();
+    assert(s.ready === 0 && s.ghost === '', `touch scroll started a drag (ready=${s.ready}, ghost="${s.ghost}")`);
+    await fire('pointercancel', 'touch', 100, 400);
+    // Mouse drag still works, and a cancel cleans everything up.
+    await fire('pointerdown', 'mouse', 100, 500);
+    await fire('pointermove', 'mouse', 140, 520);
+    s = await state();
+    assert(s.ready > 0 && s.ghost !== '', 'mouse drag no longer starts');
+    await fire('pointercancel', 'mouse', 140, 520);
+    s = await state();
+    assert(s.ready === 0, 'pointercancel left drop highlights on screen');
+    await page.context().close();
+  },
+
+  async 'mobile-chrome-390'() {
+    const page = await openGame(390, 780);
+    const r = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const tabs = [...document.querySelectorAll('.taskbar-tab')].map((t) => t.getBoundingClientRect());
+      const header = box('.gt-header');
+      const nav = box('.gt-taskbar');
+      return {
+        headerH: header.height,
+        headerRight: Math.max(...[...document.querySelectorAll('.gt-header *')].map((e) => e.getBoundingClientRect().right)),
+        navLeft: nav.left,
+        navRight: nav.right,
+        navH: nav.height,
+        tabH: Math.min(...tabs.map((t) => t.height)),
+        tabW: Math.min(...tabs.map((t) => t.width)),
+        clipped: [...document.querySelectorAll('.taskbar-tab')].filter((t) => t.scrollWidth > t.clientWidth + 1).length,
+        content: document.querySelector('main')?.getBoundingClientRect().height,
+      };
+    });
+    assert(r.headerH <= 64, `header too tall (${r.headerH})`);
+    assert(r.headerRight <= 390, `header overflows the screen (${r.headerRight})`);
+    assert(r.navLeft <= 0.5 && r.navRight >= 389.5, `bottom nav does not span the screen (${r.navLeft}..${r.navRight})`);
+    assert(r.tabH >= 56 && r.tabW >= 70, `tabs too small (${r.tabW}x${r.tabH})`);
+    assert(r.clipped === 0, `${r.clipped} nav labels are clipped`);
+    assert(r.navH <= 76, `bottom nav too tall (${r.navH})`);
+    assert(r.content >= 560, `content area too short (${r.content}px)`);
+    await page.context().close();
+  },
+
+  async 'mobile-targets-390'() {
+    const page = await openGame(390, 780);
+    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+      await gotoTab(page, tab);
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll('button')]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.height < 40 && b.getClientRects().length;
+          })
+          .map((b) => `${b.className}:${Math.round(b.getBoundingClientRect().height)}`),
+      );
+      assert(small.length === 0, `${tab}: buttons under 40px: ${small.join(', ')}`);
+    }
+    await page.context().close();
+  },
+
   async 'battle-input'() {
     const page = await openGame();
     await startBattle(page);

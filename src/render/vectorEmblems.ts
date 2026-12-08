@@ -109,7 +109,7 @@ export function drawVectorElementEmblem(
       break;
     }
     case 'cosmic': {
-      ctx.fillStyle = '#9775fa';
+      ctx.fillStyle = '#8fa8f5';
       ctx.strokeStyle = '#16120f';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -429,11 +429,11 @@ export function drawCleanArenaBackdrop(ctx: CanvasRenderingContext2D, W: number,
 export function elementGlyphSvg(element: CardElement, size: number): string {
   const ink = '#16120f';
   const shapes: Record<CardElement, string> = {
-    fire: `<path d="M12 2 C19 8 20 14 17 19 C15 22 9 22 7 19 C4 14 6 9 12 2 Z" fill="#e03131"/><path d="M12 11 C15 14 15 17 12 19 C9 17 9 14 12 11 Z" fill="#ffbe2e" stroke="none"/>`,
+    fire: `<path d="M12 2 C19 8 20 14 17 19 C15 22 9 22 7 19 C4 14 6 9 12 2 Z" fill="#e5484d"/><path d="M12 11 C15 14 15 17 12 19 C9 17 9 14 12 11 Z" fill="#ffbe2e" stroke="none"/>`,
     ice: `<path d="M12 2 L19 12 L12 22 L5 12 Z" fill="#66d9e8"/><path d="M12 7 L15 12 L12 17 L9 12 Z" fill="#e3fafc" stroke="none"/>`,
     muscle: `<path d="M6 10 C6 6 9 5 11 6 L12 4 L18 6 L19 13 C19 18 15 21 11 20 C7 19 5 15 6 10 Z" fill="#2f9e44"/><path d="M9 10 H15 M9 13 H15" stroke="${ink}" stroke-width="1.6" fill="none"/>`,
     lightning: `<path d="M14 2 L5 13 H11 L9 22 L19 10 H13 Z" fill="#f59f00"/>`,
-    cosmic: `<path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z" fill="#a78bfa"/>`,
+    cosmic: `<path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z" fill="#b4c4f8"/>`,
   };
   return `<svg class="el-glyph" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${shapes[element]}</svg>`;
 }
