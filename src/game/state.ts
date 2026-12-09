@@ -211,7 +211,7 @@ function applyIncomingDamage(
   // Lunar Barrier (Cosmic): <= 25% HP, 25% chance to deflect
   if (
     hasPassive(target, 'lunar_barrier') &&
-    target.hp <= Math.ceil(target.maxHp * 0.25) &&
+    target.hp <= target.maxHp * 0.25 &&
     rng.next() < 0.25
   ) {
     pushLog(state, `${target.name}'s Lunar Barrier deflected the hit!`);
@@ -241,14 +241,15 @@ function applyIncomingDamage(
     }
   }
 
-  // g-Virus zombie meatshield
-  if (target.statuses.zombies > 0) {
-    target.statuses.zombies -= 1;
-    pushLog(state, `A g-Virus zombie absorbed the hit for ${target.name}!`);
-    return 0;
-  }
-
+  // g-Virus zombies absorb damage point by point; the rest hurts
   let dmg = rawDmg;
+  if (target.statuses.zombies > 0) {
+    const absorbed = Math.min(target.statuses.zombies, dmg);
+    target.statuses.zombies -= absorbed;
+    dmg -= absorbed;
+    pushLog(state, `g-Virus zombies absorbed ${absorbed} damage for ${target.name}!`);
+    if (dmg <= 0) return 0;
+  }
 
   // Enrage block (1 dmg) handled via turn temp block passed in or statuses?
   // Note: Enrage block 1 is applied at resolution before calling applyIncomingDamage.
@@ -308,6 +309,43 @@ function applyIncomingDamage(
   return dmg;
 }
 
+/**
+ * Protective effects take hold before any damage this turn, for both sides, because
+ * both players choose at the same time. (Ice Barrier even says it blocks a hit this turn.)
+ */
+function applyProtection(state: BattleState, caster: CombatantState, cardId: string): void {
+  switch (cardId) {
+    case 'flame_on':
+      caster.hp = Math.min(caster.maxHp, caster.hp + 1);
+      caster.statuses.flameOnTurns = 3;
+      pushLog(state, `${caster.name} healed 1 Life (Flame On!).`);
+      break;
+    case 'ice_barrier':
+      caster.statuses.iceBarrier = true;
+      pushLog(state, `${caster.name} raised Ice Barrier!`);
+      break;
+    case 'egg_shield':
+      caster.statuses.eggShieldTurns = 4;
+      pushLog(state, `${caster.name} raised Egg Shield for 4 turns!`);
+      break;
+    case 'resuscitate':
+      caster.statuses.resuscitateTurns = 3;
+      pushLog(state, `${caster.name} prepared Resuscitate for 3 turns.`);
+      break;
+    case 'g_virus':
+      caster.statuses.zombies += 1;
+      pushLog(state, `${caster.name} summoned a g-Virus zombie!`);
+      break;
+  }
+}
+
+interface ExecOptions {
+  /** Protections were already applied for this turn. */
+  protectionsApplied?: boolean;
+  /** Reflected cards only send their damage back; their other effects are dropped. */
+  damageOnly?: boolean;
+}
+
 function executeCardEffect(
   state: BattleState,
   caster: CombatantState,
@@ -316,9 +354,12 @@ function executeCardEffect(
   opponentSpec: CardPlaySpec,
   opponentEnrageBlock: number,
   rng: SeededRNG,
+  opts: ExecOptions = {},
 ): number {
   const card = spec.card;
   if (!card || !spec.element) return 0;
+  const quiet = opts.damageOnly === true;
+  if (!opts.protectionsApplied && !quiet) applyProtection(state, caster, card.id);
 
   let baseDamage = 0;
   let enrageApplies = true;
@@ -334,14 +375,11 @@ function executeCardEffect(
       baseDamage = opponentSpec.element === 'muscle' ? 2 : 1;
       break;
     case 'flame_on':
-      caster.hp = Math.min(caster.maxHp, caster.hp + 1);
-      caster.statuses.flameOnTurns = 3;
-      pushLog(state, `${caster.name} healed 1 Life (Flame On!).`);
       enrageApplies = false;
       break;
     case 'liquify':
       baseDamage = 1;
-      if (opponentSpec.slotIndex >= 0) {
+      if (!quiet && opponentSpec.slotIndex >= 0) {
         caster.statuses.liquifiedCardIndex = opponentSpec.slotIndex;
         pushLog(
           state,
@@ -350,23 +388,27 @@ function executeCardEffect(
       }
       break;
     case 'overheat':
-      caster.statuses.overheatNext = true;
-      pushLog(state, `${caster.name} primed Overheat for next turn!`);
+      if (!quiet) {
+        caster.statuses.overheatNext = true;
+        pushLog(state, `${caster.name} primed Overheat for next turn!`);
+      }
       enrageApplies = false;
       break;
     case 'frost_breath':
-      opponent.statuses.frostBreathNext = true;
-      pushLog(state, `${caster.name}'s Frost Breath locked ${opponent.name} to Fire next turn!`);
+      if (!quiet) {
+        opponent.statuses.frostBreathNext = true;
+        pushLog(state, `${caster.name}'s Frost Breath locked ${opponent.name} to Fire next turn!`);
+      }
       enrageApplies = false;
       break;
     case 'ice_barrier':
-      caster.statuses.iceBarrier = true;
-      pushLog(state, `${caster.name} raised Ice Barrier!`);
       enrageApplies = false;
       break;
     case 'puddle':
-      caster.statuses.puddleTurns = 3;
-      pushLog(state, `${caster.name} created a Puddle for 3 turns.`);
+      if (!quiet) {
+        caster.statuses.puddleTurns = 3;
+        pushLog(state, `${caster.name} created a Puddle for 3 turns.`);
+      }
       enrageApplies = false;
       break;
     case 'frozen_mirror':
@@ -374,12 +416,16 @@ function executeCardEffect(
       break;
     case 'super_speed':
       baseDamage = 1;
-      caster.statuses.superSpeedRevealNext = true;
-      pushLog(state, `${caster.name} activated Super Speed!`);
+      if (!quiet) {
+        caster.statuses.superSpeedRevealNext = true;
+        pushLog(state, `${caster.name} activated Super Speed!`);
+      }
       break;
     case 'enrage':
-      caster.statuses.enrageBonusNext += 1;
-      pushLog(state, `${caster.name} Enraged (+1 next attack, -1 dmg taken).`);
+      if (!quiet) {
+        caster.statuses.enrageBonusNext += 1;
+        pushLog(state, `${caster.name} Enraged (+1 next attack, -1 dmg taken).`);
+      }
       enrageApplies = false;
       break;
     case 'crush':
@@ -390,51 +436,55 @@ function executeCardEffect(
       enrageApplies = baseDamage > 0;
       break;
     case 'regeneration':
-      caster.hp = Math.min(caster.maxHp, caster.hp + 1);
-      caster.statuses.regenNextTurn += 1;
-      pushLog(state, `${caster.name} healed 1 Life (Regeneration).`);
+      if (!quiet) {
+        caster.hp = Math.min(caster.maxHp, caster.hp + 1);
+        caster.statuses.regenNextTurn += 1;
+        pushLog(state, `${caster.name} healed 1 Life (Regeneration).`);
+      }
       enrageApplies = false;
       break;
     case 'thunderstorm':
-      caster.statuses.thunderstormTurns = 2;
-      pushLog(state, `${caster.name} summoned Thunderstorm for 2 turns!`);
+      if (!quiet) {
+        caster.statuses.thunderstormTurns = 2;
+        pushLog(state, `${caster.name} summoned Thunderstorm for 2 turns!`);
+      }
       enrageApplies = false;
       break;
     case 'overcharge':
-      caster.statuses.overchargeActive = true;
-      pushLog(state, `${caster.name} activated Overcharge (+1 Lightning dmg)!`);
+      if (!quiet) {
+        caster.statuses.overchargeActive = true;
+        pushLog(state, `${caster.name} activated Overcharge (+1 Lightning dmg)!`);
+      }
       enrageApplies = false;
       break;
     case 'megawatt_pulse':
       baseDamage = 2;
       break;
     case 'resuscitate':
-      caster.statuses.resuscitateTurns = 3;
-      pushLog(state, `${caster.name} prepared Resuscitate for 3 turns.`);
       enrageApplies = false;
       break;
     case 'death_ray':
       baseDamage = 3;
       break;
     case 'ban_hammer':
-      opponent.statuses.banWarnings += 1;
-      pushLog(
-        state,
-        `${caster.name}'s Ban Hammer gave ${opponent.name} Warning ${opponent.statuses.banWarnings}/3!`,
-      );
-      if (opponent.statuses.banWarnings >= 3) {
-        opponent.hp = 0;
-        pushLog(state, `BAN HAMMER! ${opponent.name} was banned from the battle!`);
+      if (!quiet) {
+        opponent.statuses.banWarnings += 1;
+        pushLog(
+          state,
+          `${caster.name}'s Ban Hammer gave ${opponent.name} Warning ${opponent.statuses.banWarnings}/3!`,
+        );
+        if (opponent.statuses.banWarnings >= 3) {
+          opponent.hp = 0;
+          pushLog(state, `BAN HAMMER! ${opponent.name} was banned from the battle!`);
+        }
       }
       enrageApplies = false;
       break;
     case 'g_virus':
-      caster.statuses.zombies += 1;
-      pushLog(state, `${caster.name} summoned a g-Virus zombie!`);
       enrageApplies = false;
       break;
     case 'duct_tape':
-      if (opponentSpec.element) {
+      if (!quiet && opponentSpec.element) {
         opponent.statuses.ductTapeElement = opponentSpec.element;
         opponent.statuses.ductTapeTurns = 3;
         pushLog(
@@ -449,18 +499,20 @@ function executeCardEffect(
       break;
     case 'pineapple_spear':
       baseDamage = 3;
-      caster.statuses.exhaustedTurns = 1;
-      pushLog(state, `${caster.name} threw Pineapple Spear and is exhausted next turn!`);
+      if (!quiet) {
+        caster.statuses.exhaustedTurns = 1;
+        pushLog(state, `${caster.name} threw Pineapple Spear and is exhausted next turn!`);
+      }
       break;
     case 'alien_egg':
-      caster.statuses.alienEggTurns = 4;
-      caster.statuses.alienEggLastElement = opponentSpec.element;
-      pushLog(state, `${caster.name} planted an Alien Egg for 4 turns!`);
+      if (!quiet) {
+        caster.statuses.alienEggTurns = 4;
+        caster.statuses.alienEggLastElement = opponentSpec.element;
+        pushLog(state, `${caster.name} planted an Alien Egg for 4 turns!`);
+      }
       enrageApplies = false;
       break;
     case 'egg_shield':
-      caster.statuses.eggShieldTurns = 4;
-      pushLog(state, `${caster.name} raised Egg Shield for 4 turns!`);
       enrageApplies = false;
       break;
     case 'lucky_shot':
@@ -498,7 +550,7 @@ function executeCardEffect(
   );
 
   // Atomic Backbreaker follow-up with random non-passive card from hand
-  if (card.id === 'atomic_backbreaker' && opponent.hp > 0) {
+  if (card.id === 'atomic_backbreaker' && !quiet && opponent.hp > 0) {
     const others = caster.hand
       .map((id, idx) => ({ id, idx }))
       .filter((x) => x.idx !== spec.slotIndex && !getCardById(x.id).isPassive);
@@ -628,24 +680,23 @@ export function playTurn(
   // 4. Determine element countering & Frozen Mirror
   if (pSpec.element && vSpec.element) {
     const res = compareElements(pSpec.element, vSpec.element);
+    // Frozen Mirror reflects a Fire card instead of countering it, so a reflection is
+    // not a counter: Nebula Gas and Comet Strike do not react to it.
     if (res === 'advantage') {
-      // Hero counters Villain unless Villain has Overheat on Fire vs Ice
-      if (!(vSpec.element === 'fire' && v.statuses.overheatNext && pSpec.element === 'ice')) {
+      if (pSpec.card?.id === 'frozen_mirror' && vSpec.element === 'fire') {
+        vSpec.reflectedByMirror = true;
+      } else if (!(vSpec.element === 'fire' && v.statuses.overheatNext && pSpec.element === 'ice')) {
         vSpec.countered = true;
       } else {
         pushLog(state, `${v.name}'s Overheat prevented Ice counter!`);
       }
-      if (pSpec.card?.id === 'frozen_mirror' && vSpec.element === 'fire') {
-        vSpec.reflectedByMirror = true;
-      }
     } else if (res === 'disadvantage') {
-      if (!(pSpec.element === 'fire' && p.statuses.overheatNext && vSpec.element === 'ice')) {
+      if (vSpec.card?.id === 'frozen_mirror' && pSpec.element === 'fire') {
+        pSpec.reflectedByMirror = true;
+      } else if (!(pSpec.element === 'fire' && p.statuses.overheatNext && vSpec.element === 'ice')) {
         pSpec.countered = true;
       } else {
         pushLog(state, `Hero's Overheat prevented Ice counter!`);
-      }
-      if (vSpec.card?.id === 'frozen_mirror' && pSpec.element === 'fire') {
-        pSpec.reflectedByMirror = true;
       }
     }
   }
@@ -671,8 +722,8 @@ export function playTurn(
   }
 
   // Pre-compute Enrage 1-dmg blocks for this turn
-  const pEnrageBlock = !pSpec.countered && pSpec.card?.id === 'enrage' ? 1 : 0;
-  const vEnrageBlock = !vSpec.countered && vSpec.card?.id === 'enrage' ? 1 : 0;
+  const pEnrageBlock = !pSpec.countered && !pSpec.reflectedByMirror && pSpec.card?.id === 'enrage' ? 1 : 0;
+  const vEnrageBlock = !vSpec.countered && !vSpec.reflectedByMirror && vSpec.card?.id === 'enrage' ? 1 : 0;
 
   // Tick existing turn-based statuses BEFORE applying this turn's new card effects
   const tickTurns = (s: CombatantStatuses) => {
@@ -690,13 +741,21 @@ export function playTurn(
   tickTurns(p.statuses);
   tickTurns(v.statuses);
 
-  // 5. Execute card effects
-  if (!pSpec.countered) {
-    executeCardEffect(state, p, v, pSpec, vSpec, vEnrageBlock, rng);
+  // 5. Protections first (both sides), then every card's effect
+  const pBlocked = pSpec.countered || pSpec.reflectedByMirror;
+  const vBlocked = vSpec.countered || vSpec.reflectedByMirror;
+  if (!pBlocked && pSpec.card) applyProtection(state, p, pSpec.card.id);
+  if (!vBlocked && vSpec.card) applyProtection(state, v, vSpec.card.id);
+  const done: ExecOptions = { protectionsApplied: true };
+
+  if (!pBlocked) {
+    executeCardEffect(state, p, v, pSpec, vSpec, vEnrageBlock, rng, done);
     if (vSpec.reflectedByMirror && vSpec.card) {
       pushLog(state, `Hero's Frozen Mirror reflected ${vSpec.card.name} back!`);
-      executeCardEffect(state, p, v, vSpec, pSpec, 0, rng);
+      executeCardEffect(state, p, v, vSpec, pSpec, 0, rng, { damageOnly: true });
     }
+  } else if (pSpec.reflectedByMirror) {
+    // reflected: handled by the opponent's Frozen Mirror below
   } else if (pSpec.card?.id === 'pineapple_spear') {
     applyIncomingDamage(state, v, p, 1, 'lightning', true, rng);
     pushLog(state, `Hero's Pineapple Spear was countered, still dealt 1 damage!`);
@@ -704,12 +763,14 @@ export function playTurn(
     pushLog(state, `Hero's ${pSpec.card.name} was countered!`);
   }
 
-  if (!vSpec.countered) {
-    executeCardEffect(state, v, p, vSpec, pSpec, pEnrageBlock, rng);
+  if (!vBlocked) {
+    executeCardEffect(state, v, p, vSpec, pSpec, pEnrageBlock, rng, done);
     if (pSpec.reflectedByMirror && pSpec.card) {
       pushLog(state, `${v.name}'s Frozen Mirror reflected ${pSpec.card.name} back!`);
-      executeCardEffect(state, v, p, pSpec, vSpec, 0, rng);
+      executeCardEffect(state, v, p, pSpec, vSpec, 0, rng, { damageOnly: true });
     }
+  } else if (vSpec.reflectedByMirror) {
+    // reflected: handled by the opponent's Frozen Mirror above
   } else if (vSpec.card?.id === 'pineapple_spear') {
     applyIncomingDamage(state, p, v, 1, 'lightning', true, rng);
     pushLog(state, `${v.name}'s Pineapple Spear was countered, still dealt 1 damage!`);
@@ -721,7 +782,11 @@ export function playTurn(
   const pName = pSpec.card?.name ?? 'Pass';
   const vName = vSpec.card?.name ?? 'Pass';
   state.latestAction = `Turn ${state.turn}: Hero [${pName}] vs ${v.name} [${vName}]`;
-  if (vSpec.countered && !pSpec.countered) {
+  if (pSpec.reflectedByMirror !== vSpec.reflectedByMirror) {
+    state.callout = 'REFLECTED!';
+    state.calloutColor = '#69db7c';
+    sfx.playCombo();
+  } else if (vSpec.countered && !pSpec.countered) {
     state.callout = 'COUNTERED!';
     state.calloutColor = '#69db7c';
     sfx.playCombo();
@@ -750,22 +815,22 @@ export function playTurn(
   }
 
   // Clear 1-turn flags (unless just applied this turn—handled cleanly by checking if they played Frost Breath/Overheat)
-  if (vSpec.countered || vSpec.card?.id !== 'frost_breath') {
+  if (vBlocked || vSpec.card?.id !== 'frost_breath') {
     p.statuses.frostBreathNext = false;
   }
-  if (pSpec.countered || pSpec.card?.id !== 'frost_breath') {
+  if (pBlocked || pSpec.card?.id !== 'frost_breath') {
     v.statuses.frostBreathNext = false;
   }
-  if (pSpec.countered || pSpec.card?.id !== 'overheat') {
+  if (pBlocked || pSpec.card?.id !== 'overheat') {
     p.statuses.overheatNext = false;
   }
-  if (vSpec.countered || vSpec.card?.id !== 'overheat') {
+  if (vBlocked || vSpec.card?.id !== 'overheat') {
     v.statuses.overheatNext = false;
   }
-  if (pSpec.countered || pSpec.card?.id !== 'super_speed') {
+  if (pBlocked || pSpec.card?.id !== 'super_speed') {
     p.statuses.superSpeedRevealNext = false;
   }
-  if (vSpec.countered || vSpec.card?.id !== 'super_speed') {
+  if (vBlocked || vSpec.card?.id !== 'super_speed') {
     v.statuses.superSpeedRevealNext = false;
   }
 
