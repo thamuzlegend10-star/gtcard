@@ -354,8 +354,8 @@ function getHalftonePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null
  * Comic arena: paper sky with halftone dots and speed lines, ink-outlined city, ink street.
  * Drawn edge to edge in viewport pixels, before the stage transform.
  */
-export function drawCleanArenaBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number): void {
-  const floorY = Math.round(H * 0.78);
+export function drawCleanArenaBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, floorRatio = 0.78): void {
+  const floorY = Math.round(H * floorRatio);
 
   ctx.fillStyle = COMIC.paper;
   ctx.fillRect(0, 0, W, H);

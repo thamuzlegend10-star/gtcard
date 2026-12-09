@@ -1039,6 +1039,7 @@ h1, h2, h3, p {
 
   .stage-wrap {
     min-height: 300px;
+    max-height: 112vw;
   }
 
   .latest-strip {
@@ -1106,7 +1107,8 @@ h1, h2, h3, p {
     font-size: 0.68rem;
     letter-spacing: 0;
     line-height: 1.05;
-    overflow-wrap: anywhere;
+    hyphens: manual;
+    overflow-wrap: break-word;
   }
 
   .battle-drawer {
@@ -1916,9 +1918,10 @@ h1, h2, h3, p {
   }
 
   .slot-card .slot-name {
-    font-size: 0.66rem;
+    font-size: 0.62rem;
     line-height: 1.05;
-    overflow-wrap: anywhere;
+    hyphens: manual;
+    overflow-wrap: break-word;
   }
 
   .slot-card .slot-meta {
@@ -2026,5 +2029,91 @@ body {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Result dialog: calm sizes, one rhythm for every row */
+.modal-card h2 {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+.summary-sub {
+  font-size: 0.95rem;
+}
+
+.summary-grid {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  gap: 8px;
+  padding: 12px 2px;
+}
+
+.drop-list {
+  gap: 10px;
+}
+
+.drop-row {
+  gap: 6px 0;
+}
+
+@media (max-width: 480px) {
+  .drop-name {
+    flex: 1 0 100%;
+    margin-right: 0;
+  }
+  .drop-row .pips {
+    margin-left: 6px;
+    margin-right: 6px;
+  }
+}
+
+/* Phone fit pass at 360px: header, hero strip, headings, nav */
+@media (max-width: 768px) {
+  .brand h1 {
+    font-size: 0.88rem;
+    letter-spacing: 0;
+  }
+
+  .gt-header .stat-pill {
+    font-size: 0.74rem;
+  }
+
+  .hud-stats .btn {
+    font-size: 0.78rem;
+    min-width: 44px;
+    padding: 6px 7px 5px;
+  }
+
+  .loadout-items {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .loadout-items .stat-pill {
+    font-size: 0.74rem;
+    padding: 4px 8px 3px;
+    white-space: nowrap;
+  }
+
+  .loadout-strip .btn {
+    font-size: 0.8rem;
+    padding: 6px 10px 5px;
+    white-space: nowrap;
+  }
+
+  .section-bar h2,
+  .view-panel h2 {
+    font-size: 1.3rem;
+    line-height: 1.1;
+  }
+
+  .taskbar-tab {
+    font-size: 0.66rem;
+  }
+
+  .deck-sidebar {
+    gap: 4px;
   }
 }

@@ -3,6 +3,7 @@ import { ITEM_CATALOG, ITEM_KINDS, KIND_LABEL, RARITIES, RARITY_LABEL, getItemBy
 import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
+import { softHyphenate } from './ui/hyphenate';
 import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
@@ -304,7 +305,7 @@ function renderDeckView(): string {
                   <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}" style="--el-color:${meta.color}">
                     <span class="slot-num">${idx + 1}</span>
                     <div>
-                      <div class="slot-name">${escapeHtml(c.name)}</div>
+                      <div class="slot-name">${softHyphenate(escapeHtml(c.name))}</div>
                       <div class="slot-meta">${meta.label} · ${c.isPassive ? 'PASSIVE' : `CD ${c.cooldown}`}</div>
                     </div>
                   </button>
@@ -636,7 +637,7 @@ function renderBattleView(): string {
     <main class="battle-shell">
       <div class="gt-dialog battle-topbar">
         <div class="action-row">
-          <span class="stage-pill">${battle.villainTier}: ${escapeHtml(battle.villainName.toUpperCase())}</span>
+          <span class="stage-pill"><span class="lbl-long">${battle.villainTier}: </span>${escapeHtml(battle.villainName.toUpperCase())}</span>
           <span class="stage-pill stage-pill-turn">TURN ${battle.turn}</span>
         </div>
         <div class="action-row">
@@ -691,7 +692,7 @@ function renderBattleView(): string {
                     <span>${meta.label}</span>
                     <span class="card-status${check.playable ? ' ready' : ''}">${check.playable ? 'READY' : escapeHtml(check.reason ?? 'LOCKED')}</span>
                   </div>
-                  <div class="card-name">${escapeHtml(card.name)}</div>
+                  <div class="card-name">${softHyphenate(escapeHtml(card.name))}</div>
                   <div class="card-desc">${card.isPassive ? 'PASSIVE COSMIC' : card.rarity.toUpperCase()}</div>
                 </button>
               `;

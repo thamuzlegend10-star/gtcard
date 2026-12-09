@@ -53,6 +53,8 @@ export interface BattleLayout {
   seenX: number;
   seenY: number;
   barW: number;
+  /** Where the floor line sits, as a share of the stage height. */
+  floorRatio: number;
 }
 
 export function getBattleLayout(viewW: number, viewH: number): BattleLayout {
@@ -62,22 +64,23 @@ export function getBattleLayout(viewW: number, viewH: number): BattleLayout {
       compact: false, scale, offsetX, offsetY,
       heroX: 250, heroY: 175, villainX: 850, villainY: 175,
       centerX: VIRTUAL_W / 2, turnY: 46, calloutY: 160, calloutSize: 40,
-      bubbleW: 236, bubbleX: 850 - 118, bubbleY: 28, seenX: 850, seenY: 100, barW: 156,
+      bubbleW: 236, bubbleX: 850 - 118, bubbleY: 28, seenX: 850, seenY: 100, barW: 156, floorRatio: 0.78,
     };
   }
   const scale = viewW / COMPACT_W;
   const vh = viewH / scale;
   const heroX = 82;
   const villainX = COMPACT_W - 82;
-  // Feet stand on the floor line the backdrop draws at 78% of the height; bars and chips sit below the feet.
-  const y0 = Math.max(175, vh * 0.78 - 105);
+  // Feet stand on the floor line the backdrop draws at floorRatio of the height; bars and chips sit below the feet.
+  const floorRatio = 0.88;
+  const y0 = Math.max(175, vh * floorRatio - 105);
   const by = y0 - 147;
   const bubbleW = 210;
   return {
     compact: true, scale, offsetX: 0, offsetY: 0,
     heroX, heroY: y0, villainX, villainY: y0,
     centerX: COMPACT_W / 2, turnY: y0 - 78, calloutY: Math.max(24, by - 6), calloutSize: 22,
-    bubbleW, bubbleX: COMPACT_W - 8 - bubbleW - 3, bubbleY: by, seenX: COMPACT_W - 105, seenY: by + 74, barW: 144,
+    bubbleW, bubbleX: COMPACT_W - 8 - bubbleW - 3, bubbleY: by, seenX: COMPACT_W - 105, seenY: by + 74, barW: 136, floorRatio,
   };
 }
 
@@ -304,9 +307,8 @@ export function renderBattleCanvas(
     ctx.translate(sx, sy);
   }
 
-  drawCleanArenaBackdrop(ctx, viewW, viewH);
-
   const L = getBattleLayout(viewW, viewH);
+  drawCleanArenaBackdrop(ctx, viewW, viewH, L.floorRatio);
   ctx.translate(L.offsetX, L.offsetY);
   ctx.scale(L.scale, L.scale);
 
