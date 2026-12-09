@@ -321,6 +321,18 @@ describe('over-time and status cards', () => {
     play(s, rng, 1, 1);
     expect(s.player.statuses.superSpeedRevealNext).toBe(false);
   });
+  test('Super Speed vs Super Speed: both deal damage, neither gets the preview', () => {
+    const { s, rng } = withHands(['super_speed', 'ice_shards'], ['super_speed', 'ice_shards']);
+    play(s, rng, 0, 0);
+    expect([s.player.hp, s.villain.hp]).toEqual([9, 9]);
+    expect(s.player.statuses.superSpeedRevealNext).toBe(false);
+    expect(s.villain.statuses.superSpeedRevealNext).toBe(false);
+  });
+  test('Super Speed against a different Muscle card still gets the preview', () => {
+    const { s, rng } = withHands(['super_speed', 'ice_shards'], ['super_strength', 'ice_shards']);
+    play(s, rng, 0, 0);
+    expect(s.player.statuses.superSpeedRevealNext).toBe(true);
+  });
   test('Flame On cancels Muscle, heals, and burns a later attacker', () => {
     const { s, rng } = withHands(['flame_on', 'ice_shards'], ['super_strength', 'ice_shards']);
     s.player.hp = 8;

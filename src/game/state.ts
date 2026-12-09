@@ -834,6 +834,12 @@ export function playTurn(
   if (vBlocked || vSpec.card?.id !== 'super_speed') {
     v.statuses.superSpeedRevealNext = false;
   }
+  // Two Super Speeds at once: both still hit, but both are equally fast, so neither can see ahead.
+  if (!pBlocked && !vBlocked && pSpec.card?.id === 'super_speed' && vSpec.card?.id === 'super_speed') {
+    p.statuses.superSpeedRevealNext = false;
+    v.statuses.superSpeedRevealNext = false;
+    pushLog(state, 'Both Super Speeds clashed: neither side can see the next move!');
+  }
 
   state.turn += 1;
   state.villainPendingSlot = pickVillainSlot(v, p, rng);
