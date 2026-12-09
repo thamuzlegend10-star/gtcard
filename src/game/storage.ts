@@ -1,3 +1,4 @@
+import { withRareCopies } from './cardStock';
 import { DEFAULT_HAND } from './cards';
 import { ITEM_KINDS, emptyEquipped, getItemById, itemIdByName } from './items';
 import type { ItemKind } from './items';
@@ -50,6 +51,7 @@ export function loadProgress(): PlayerProgress {
     henchmen: 2,
     eventSummons: {},
     unlockedCards: [],
+    rareCopies: {},
     unlockedGear: [],
     equippedPlayerHpGear: null,
     equippedVillainDebuffGear: null,
@@ -73,6 +75,7 @@ export function loadProgress(): PlayerProgress {
       equipped: sanitizeEquipped(parsed.equipped, backpack),
       eventSummons: parsed.eventSummons ?? {},
       unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
+      rareCopies: withRareCopies(parsed),
       unlockedGear: Array.isArray(parsed.unlockedGear) ? parsed.unlockedGear : [],
       defeatedVillains: Array.isArray(parsed.defeatedVillains) ? parsed.defeatedVillains : [],
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],

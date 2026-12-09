@@ -7,6 +7,7 @@ import { softHyphenate } from './ui/hyphenate';
 import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
+import { addRareCopy, isCardAvailable, ownedCopies, sanitizeDeck } from './game/cardStock';
 import { CARD_CATALOG, DECK_PRESETS, getCardById } from './game/cards';
 import { ELEMENTS } from './game/elements';
 import { ACHIEVEMENTS, BASE_ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
@@ -67,13 +68,20 @@ let currentFps = 60;
 let suppressNextClick = false;
 
 const rng = new SeededRNG(Date.now());
+equippedDeck = sanitizeDeck(equippedDeck, progress);
 
 if (worldCrimes.length === 0 && progress.crimeWaves > 0) {
   spawnCrimeWave(false);
 }
 
 function isCardUnlocked(card: CardDef): boolean {
-  return card.rarity === 'regular' || progress.unlockedCards.includes(card.id);
+  return isCardAvailable(progress, card);
+}
+
+/** Swaps out any rare card that has run out, and saves the hand. */
+function refreshDeck(): void {
+  equippedDeck = sanitizeDeck(equippedDeck, progress);
+  saveEquippedDeck(equippedDeck);
 }
 
 function spawnCrimeWave(consumeItem = true): void {
@@ -126,6 +134,7 @@ function spawnEventVillain(itemId: string): void {
 function startCrimeFight(crimeUid: string): void {
   const crime = worldCrimes.find((c) => c.uid === crimeUid);
   if (!crime) return;
+  refreshDeck();
   battle = createBattleState(crime.villainId, equippedDeck, progress, crime.uid, rng);
   battleDrawerOpen = false;
   currentView = 'battle';
@@ -286,7 +295,7 @@ function renderDeckView(): string {
         <div class="section-bar">
           <div>
             <h2>5-CARD HAND & GEAR</h2>
-            <p class="muted">Tap a slot, then pick a card. Read card INFO here, it is hidden in battle!</p>
+            <p class="muted">Tap a slot, then pick a card. Rare cards are one-use: a fight uses up each rare card in your hand.</p>
           </div>
           <div class="action-row preset-row">
             ${DECK_PRESETS.map(
@@ -359,6 +368,7 @@ function renderDeckView(): string {
                     ${filteredCards
                       .map((card) => {
                         const unlocked = isCardUnlocked(card);
+                        const copies = ownedCopies(progress, card.id);
                         const meta = ELEMENTS[card.element];
                         const inHand = equippedDeck.includes(card.id);
                         const inOtherSlot = inHand && equippedDeck[selectedDeckSlot] !== card.id;
@@ -375,9 +385,11 @@ function renderDeckView(): string {
                             <div class="armory-meta">
                               ${
                                 !unlocked
-                                  ? `LOCKED · Drop: ${escapeHtml(card.dropSource ?? 'Shop')}`
+                                  ? `${card.rarity === 'rare' ? 'NONE LEFT' : 'LOCKED'} · Drop: ${escapeHtml(card.dropSource ?? 'Shop')}`
                                   : inOtherSlot
                                     ? 'ALREADY IN DECK (NO DUPLICATES)'
+                                    : card.rarity === 'rare'
+                                      ? `ONE-USE · ${copies} LEFT`
                                     : card.isPassive
                                       ? 'PASSIVE IN HAND'
                                       : `RECHARGE: ${card.cooldown} TURN${card.cooldown > 1 ? 'S' : ''}`
@@ -486,7 +498,7 @@ function renderShopView(): string {
                 <div class="shop-item">
                   <div>
                     <h3>Crime Wave Pack</h3>
-                    <p class="muted">Includes 1 Crime Wave, 1 Henchman, and unlocks 1 random Rare/Cosmic card.</p>
+                    <p class="muted">Includes 1 Crime Wave, 1 Henchman, and 1 random Rare (one-use) or new Cosmic card.</p>
                   </div>
                   <button class="btn btn-primary btn-sm" data-buy="crime_wave_pack" ${progress.gems < 5000 ? 'disabled' : ''}>BUY — 5,000 GEMS</button>
                 </div>
@@ -738,6 +750,11 @@ function renderSummaryModal(): string {
               : `<div>Your Hero reached 0 Life or fled the fight. Adjust your 5-card hand or gear and try again!</div>`
           }
         </div>
+        ${
+          s.usedUpCards.length > 0
+            ? `<p class="muted used-up"><strong>Used up:</strong> ${s.usedUpCards.map((id) => escapeHtml(getCardById(id).name)).join(', ')} (rare cards are one-use)</p>`
+            : ''
+        }
         <div class="action-row">
           <button class="btn btn-primary" id="btn-finish-battle">RETURN TO WORLD</button>
         </div>
@@ -954,15 +971,14 @@ function wireEvents(): void {
         progress.gems -= 5000;
         progress.crimeWaves += 1;
         progress.henchmen += 1;
-        const locked = CARD_CATALOG.filter((c) => !isCardUnlocked(c));
-        if (locked.length > 0) {
-          const reward = rng.pick(locked);
-          progress.unlockedCards.push(reward.id);
-          shopNotice = `Crime Wave Pack opened! +1 Crime Wave, +1 Henchman, unlocked ${reward.name}!`;
-        } else {
-          progress.gems += 1000;
-          shopNotice = 'Crime Wave Pack opened! All Rare/Cosmic cards owned (+1000 Gem rebate).';
-        }
+        // Rare cards can be won again and again (one-use); a cosmic card only once.
+        const prizes = CARD_CATALOG.filter(
+          (c) => c.rarity === 'rare' || (c.rarity === 'cosmic' && !progress.unlockedCards.includes(c.id)),
+        );
+        const reward = rng.pick(prizes);
+        if (reward.rarity === 'rare') addRareCopy(progress, reward.id);
+        else progress.unlockedCards.push(reward.id);
+        shopNotice = `Crime Wave Pack opened! +1 Crime Wave, +1 Henchman, and ${reward.name}${reward.rarity === 'rare' ? ' (one-use)' : ''}!`;
       }
       saveProgress(progress);
       renderApp();
@@ -1000,7 +1016,8 @@ function wireEvents(): void {
 
   document.querySelector('#btn-flee')?.addEventListener('click', () => {
     if (!battle) return;
-    fleeBattle(battle);
+    fleeBattle(battle, progress);
+    saveProgress(progress);
     renderApp();
   });
 
@@ -1029,6 +1046,7 @@ function wireEvents(): void {
       saveWorldCrimes(worldCrimes);
     }
     saveProgress(progress);
+    refreshDeck();
     battle = null;
     currentView = 'world';
     renderApp();

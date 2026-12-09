@@ -1,5 +1,6 @@
 import { sfx } from '../engine/audio';
 import { SeededRNG } from '../engine/rng';
+import { addRareCopy, consumeRareCards } from './cardStock';
 import { getCardById } from './cards';
 import { compareElements, ELEMENT_LIST, ELEMENTS, type ElementType } from './elements';
 import { addItem, unlockCollectionAchievements } from './collection';
@@ -841,9 +842,10 @@ export function playTurn(
   return state.phase;
 }
 
-export function fleeBattle(state: BattleState): void {
+export function fleeBattle(state: BattleState, progress?: PlayerProgress): void {
   if (state.phase !== 'fighting') return;
   state.phase = 'fled';
+  const usedUpCards = progress ? consumeRareCards(progress, state.player.hand) : [];
   state.summary = {
     outcome: 'fled',
     villainId: state.villainId,
@@ -855,6 +857,7 @@ export function fleeBattle(state: BattleState): void {
     drops: [],
     itemDrops: [],
     newAchievements: [],
+    usedUpCards,
   };
 }
 
@@ -866,10 +869,13 @@ function finalizeBattleIfEnded(
   if (state.villain.hp <= 0) {
     state.phase = 'victory';
     sfx.playVictory();
-    state.summary = grantVictoryRewards(state, progress, rng);
+    // The cards in the hand are used up first, so a rare card dropped by this win is kept.
+    const usedUpCards = consumeRareCards(progress, state.player.hand);
+    state.summary = { ...grantVictoryRewards(state, progress, rng), usedUpCards };
   } else if (state.player.hp <= 0) {
     state.phase = 'defeat';
     sfx.playBackfire();
+    const usedUpCards = consumeRareCards(progress, state.player.hand);
     state.summary = {
       outcome: 'defeat',
       villainId: state.villainId,
@@ -881,6 +887,7 @@ function finalizeBattleIfEnded(
       drops: [],
       itemDrops: [],
       newAchievements: [],
+      usedUpCards,
     };
   }
 }
@@ -911,12 +918,13 @@ export function grantVictoryRewards(
   }
 
   // Rare card drop
-  if (template.rareDropCardId && !progress.unlockedCards.includes(template.rareDropCardId)) {
-    progress.unlockedCards.push(template.rareDropCardId);
-    drops.push(`Rare Card: ${getCardById(template.rareDropCardId).name}`);
-  } else if (template.rareDropCardId && rng.next() < 0.3) {
-    drops.push(`${getCardById(template.rareDropCardId).name} (Duplicate -> +150 Gems)`);
-    progress.gems += 150;
+  // Rare cards are one-use, so the first win always drops a copy and later wins often do.
+  if (template.rareDropCardId) {
+    const first = !progress.unlockedCards.includes(template.rareDropCardId);
+    if (first || rng.next() < 0.5) {
+      addRareCopy(progress, template.rareDropCardId);
+      drops.push(`Rare Card: ${getCardById(template.rareDropCardId).name}`);
+    }
   }
 
   // Item drops go to the backpack
@@ -958,6 +966,7 @@ export function grantVictoryRewards(
     drops,
     itemDrops,
     newAchievements,
+    usedUpCards: [],
   };
 }
 

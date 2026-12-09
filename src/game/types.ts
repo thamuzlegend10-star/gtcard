@@ -99,6 +99,8 @@ export interface BattleResultSummary {
   drops: string[];
   itemDrops: ItemDrop[];
   newAchievements: string[];
+  /** Rare cards from the hand that this fight used up. */
+  usedUpCards: string[];
 }
 
 export interface BattleState {
@@ -133,7 +135,8 @@ export interface PlayerProgress {
   crimeWaves: number;
   henchmen: number;
   eventSummons: Record<string, number>; // itemId -> count
-  unlockedCards: string[]; // Rare & Cosmic IDs unlocked (20 regular always available)
+  unlockedCards: string[]; // Rare & Cosmic IDs ever found. Cosmic cards stay owned for good; regular cards are always available
+  rareCopies: Record<string, number>; // Rare card id -> one-use copies left
   unlockedGear: string[];  // Gear IDs owned
   equippedPlayerHpGear: string | null;
   equippedVillainDebuffGear: string | null;
