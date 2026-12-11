@@ -267,19 +267,21 @@ const checks = {
       page.evaluate(
         (ms) =>
           new Promise((resolve) => {
-            const c = document.querySelector('canvas');
-            const ctx = c.getContext('2d');
-            const W = c.width, H = c.height;
-            const scale = Math.min(W / 1100, H / 340);
-            const ox = (W - 1100 * scale) / 2, oy = (H - 340 * scale) / 2;
-            const boxes = [[772, 129], [328, 129]].map(([x, y]) => {
-              const bx = Math.max(0, Math.floor(ox + (x - 62) * scale));
-              const by = Math.max(0, Math.floor(oy + (y - 62) * scale));
-              return [bx, by, Math.min(Math.ceil(124 * scale), W - bx), Math.min(Math.ceil(124 * scale), H - by)];
-            });
             let peak = 0;
             const end = performance.now() + ms;
             const tick = () => {
+              // The game rebuilds the canvas element after every turn, so look it up each frame.
+              const c = document.querySelector('canvas');
+              if (!c) return requestAnimationFrame(tick);
+              const ctx = c.getContext('2d');
+              const W = c.width, H = c.height;
+              const scale = Math.min(W / 1100, H / 340);
+              const ox = (W - 1100 * scale) / 2, oy = (H - 340 * scale) / 2;
+              const boxes = [[772, 129], [328, 129]].map(([x, y]) => {
+                const bx = Math.max(0, Math.floor(ox + (x - 62) * scale));
+                const by = Math.max(0, Math.floor(oy + (y - 62) * scale));
+                return [bx, by, Math.min(Math.ceil(124 * scale), W - bx), Math.min(Math.ceil(124 * scale), H - by)];
+              });
               for (const [bx, by, bw, bh] of boxes) {
                 const d = ctx.getImageData(bx, by, bw, bh).data;
                 let n = 0;
@@ -296,14 +298,18 @@ const checks = {
         ms,
       );
     let peak = 0;
+    const turns = [];
     // A random villain can cancel every hit for several turns, so allow up to 10 turns.
     for (const key of ['1', '2', '3', '4', '5', '1', '2', '3', '4', '5']) {
       const pending = watch(2200);
       await page.keyboard.press(key);
-      peak = Math.max(peak, await pending);
+      const p = await pending;
+      turns.push(`${key}:${p}`);
+      peak = Math.max(peak, p);
       if (peak > 150) break;
     }
-    assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak})`);
+    const tail = await page.evaluate(() => (document.querySelector('main')?.innerText || '').slice(-300).replace(/\s+/g, ' '));
+    assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak}; turns ${turns.join(' ')}; ${tail})`);
     await page.context().close();
   },
 
