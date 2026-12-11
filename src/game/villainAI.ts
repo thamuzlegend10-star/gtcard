@@ -11,12 +11,15 @@ const SMARTNESS: Record<VillainTier, number> = {
   EVENT: 0.8,
 };
 
-/** The smarter the villain, the more gems a win pays. */
+/**
+ * The smarter the villain, the more gems a win pays. Tuned with tools/balance.ts so the gems a hero
+ * can expect per fight (win rate x payout) rise with each tier instead of falling.
+ */
 const GEM_MULTIPLIER: Record<VillainTier, number> = {
   VILLAIN: 1,
-  MASTERMIND: 1.5,
-  SUPERVILLAIN: 2,
-  EVENT: 2,
+  MASTERMIND: 1.75,
+  SUPERVILLAIN: 6,
+  EVENT: 6.5,
 };
 
 export const HISTORY_WINDOW = 3;
