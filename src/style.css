@@ -2246,3 +2246,18 @@ body {
     white-space: nowrap;
   }
 }
+
+/* ── Account / cloud save dialog ── */
+.account-card { max-width: 26rem; display: grid; gap: 0.75rem; }
+.account-form { display: grid; gap: 0.6rem; }
+.account-form label { display: grid; gap: 0.25rem; font-weight: 700; }
+.account-form input, .account-backup textarea {
+  font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius);
+  border: var(--border-w) solid var(--color-ink); background: var(--color-surface); color: var(--color-ink); width: 100%; box-sizing: border-box;
+}
+.account-tabs, .account-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.account-hint { font-size: 0.85rem; opacity: 0.85; margin: 0; }
+.account-notice { min-height: 1.2em; margin: 0; font-weight: 700; }
+.account-backup summary { cursor: pointer; font-weight: 700; padding: 0.3rem 0; }
+.account-backup[open] { display: grid; gap: 0.5rem; }
+@media (max-width: 480px) { #btn-account { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

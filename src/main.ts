@@ -3,6 +3,8 @@ import { ITEM_CATALOG, ITEM_KINDS, KIND_LABEL, RARITIES, RARITY_LABEL, getItemBy
 import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
+import { accountLabel, openAccount } from './ui/account';
+import { startAutoSync } from './net/sync';
 import { softHyphenate } from './ui/hyphenate';
 import './style.css';
 import { sfx } from './engine/audio';
@@ -154,6 +156,7 @@ function renderHeader(): string {
         <span class="stat-pill hide-mobile">${progress.xp} XP · ${escapeHtml(rank)}</span>
         <span class="stat-pill hide-mobile">${progress.wins} WINS</span>
         <span class="fps-badge hide-mobile" id="fps-badge">${currentFps} FPS</span>
+        <button class="btn btn-sm" id="btn-account" aria-label="Account and cloud save">${accountLabel()}</button>
         <button class="btn btn-sm" id="btn-sfx" aria-pressed="${!sfx.muted}" aria-label="Sound effects ${!sfx.muted ? 'on' : 'off'}"><span class="lbl-long">${!sfx.muted ? 'SFX: ON' : 'SFX: OFF'}</span><span class="lbl-short">${!sfx.muted ? 'SFX' : 'MUTED'}</span></button>
       </div>
     </header>
@@ -872,6 +875,7 @@ function wireEvents(): void {
     });
   });
 
+  document.querySelector('#btn-account')?.addEventListener('click', openAccount);
   document.querySelector('#btn-sfx')?.addEventListener('click', () => {
     sfx.muted = !sfx.muted;
     renderApp();
@@ -1215,5 +1219,6 @@ function loop(ts: number): void {
 
 window.addEventListener('resize', syncTaskbarIndicator);
 
+startAutoSync();
 renderApp();
 requestAnimationFrame(loop);
