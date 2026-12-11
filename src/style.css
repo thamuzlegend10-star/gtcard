@@ -2332,3 +2332,27 @@ body {
   .card-el { font-size: 0.6rem; gap: 0; letter-spacing: 0; min-width: 0; flex-direction: column; }
   .card-el .el-glyph { width: 14px; height: 14px; }
 }
+
+/* ── Big-number safety: counters shorten in JS, and these rules keep any long text inside its box ── */
+.gt-header > *, .hud-stats { min-width: 0; }
+.stat-pill { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn { max-width: 100%; }
+.item-count, .drop-count { white-space: nowrap; }
+.stat-gems { flex: none; }
+.gt-header .brand { min-width: 0; flex: 0 1 auto; }
+.gt-header .brand h1 { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 400px) {
+  .gt-header .brand h1 { font-size: clamp(0.72rem, 3.7vw, 1rem); }
+}
+@media (max-width: 400px) {
+  .gt-header { gap: 6px; }
+  .gt-header .hud-stats { gap: 4px; }
+  .gt-header .hud-stats .btn { padding-inline: 8px; }
+  .gt-header .stat-pill { padding-inline: 6px; }
+}
+@media (max-width: 380px) {
+  /* Narrowest phones: the name keeps its full width and the buttons drop to their own row */
+  .gt-header { flex-wrap: wrap; }
+  .gt-header .hud-stats { flex: 1 1 100%; justify-content: flex-start; }
+  .gt-header .brand h1 { font-size: 1rem; }
+}

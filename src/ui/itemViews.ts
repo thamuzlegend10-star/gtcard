@@ -2,6 +2,7 @@ import { KIND_LABEL, RARITY_LABEL, RARITY_PIPS, getItemById } from '../game/item
 import type { ItemDef, ItemKind, Rarity } from '../game/items';
 import type { ItemDrop } from '../game/types';
 import { escapeHtml } from './html';
+import { formatCount } from './format';
 
 export function rarityPips(rarity: Rarity): string {
   const on = RARITY_PIPS[rarity];
@@ -37,7 +38,7 @@ export function renderItemCard(item: ItemDef, state: { count: number; equipped: 
       <div class="item-head">
         ${lookSwatch(item)}
         <span class="item-kind">${KIND_LABEL[item.kind]}</span>
-        ${state.count >= 2 ? `<span class="item-count">x${state.count}</span>` : ''}
+        ${state.count >= 2 ? `<span class="item-count">x${formatCount(state.count)}</span>` : ''}
       </div>
       <div class="item-name">${escapeHtml(item.name)}</div>
       <div class="item-meta">${rarityStamp(item.rarity)}</div>
@@ -53,7 +54,7 @@ export function renderItemDropList(drops: ItemDrop[]): string {
       if (!item) return '';
       return `<li class="drop-row"><span class="drop-name">${escapeHtml(item.name)}</span>${rarityStamp(item.rarity)}${
         d.isNew ? '<span class="stamp new-stamp">NEW</span>' : ''
-      }${d.count >= 2 ? `<span class="drop-count">x${d.count}</span>` : ''}</li>`;
+      }${d.count >= 2 ? `<span class="drop-count">x${formatCount(d.count)}</span>` : ''}</li>`;
     })
     .join('');
   return rows ? `<ul class="drop-list">${rows}</ul>` : '';

@@ -3,6 +3,7 @@ import { ITEM_CATALOG, ITEM_KINDS, KIND_LABEL, RARITIES, RARITY_LABEL, getItemBy
 import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
+import { formatCount } from './ui/format';
 import { openSaveCode } from './ui/saveCode';
 import { renderCycleWheel } from './ui/cycleWheel';
 import { describeRecap } from './game/recap';
@@ -172,9 +173,9 @@ function renderHeader(): string {
       </div>
 
       <div class="hud-stats">
-        <span class="stat-pill stat-gems">${progress.gems} GEMS</span>
-        <span class="stat-pill hide-mobile">${progress.xp} XP · ${escapeHtml(rank)}</span>
-        <span class="stat-pill hide-mobile">${progress.wins} WINS</span>
+        <span class="stat-pill stat-gems" title="${progress.gems} gems">${formatCount(progress.gems)} GEMS</span>
+        <span class="stat-pill hide-mobile" title="${progress.xp} XP">${formatCount(progress.xp)} XP · ${escapeHtml(rank)}</span>
+        <span class="stat-pill hide-mobile" title="${progress.wins} wins">${formatCount(progress.wins)} WINS</span>
         <span class="fps-badge hide-mobile" id="fps-badge">${currentFps} FPS</span>
         <button class="btn btn-sm" id="btn-save-code" aria-label="Save code: back up or restore your progress"><span class="lbl-long">SAVE CODE</span><span class="lbl-short">CODE</span></button>
         <button class="btn btn-sm" id="btn-sfx" aria-pressed="${!sfx.muted}" aria-label="Sound effects ${!sfx.muted ? 'on' : 'off'}"><span class="lbl-long">${!sfx.muted ? 'SFX: ON' : 'SFX: OFF'}</span><span class="lbl-short">${!sfx.muted ? 'SFX' : 'MUTED'}</span></button>
@@ -206,8 +207,8 @@ function renderTaskbar(): string {
         </div>
       </div>
       <div class="taskbar-right">
-        <span class="stat-pill">WAVES: ${progress.crimeWaves}</span>
-        <span class="stat-pill">HENCHMEN: ${progress.henchmen}</span>
+        <span class="stat-pill" title="${progress.crimeWaves} crime waves">WAVES: ${formatCount(progress.crimeWaves)}</span>
+        <span class="stat-pill" title="${progress.henchmen} henchmen">HENCHMEN: ${formatCount(progress.henchmen)}</span>
         <button class="btn btn-primary btn-sm" data-nav="world">PLAY</button>
       </div>
     </footer>
@@ -224,7 +225,7 @@ function renderWorldView(): string {
       <section class="gt-dialog loadout-strip">
         <div class="loadout-items">
           <span class="stat-pill">HERO LIFE: ${10 + playerHpBonus}</span>
-          <span class="stat-pill only-mobile">${progress.xp} XP</span>
+          <span class="stat-pill only-mobile" title="${progress.xp} XP">${formatCount(progress.xp)} XP</span>
           ${villainDebuff ? `<span class="stat-pill">VILLAIN -2 LIFE</span>` : ''}
           ${equippedDeck
             .map((id) => {
@@ -241,10 +242,10 @@ function renderWorldView(): string {
           <h2>CRIMES IN PROGRESS (${worldCrimes.length})</h2>
           <div class="action-row">
             <button class="btn btn-primary btn-sm" id="btn-use-crime-wave" ${progress.crimeWaves <= 0 ? 'disabled' : ''}>
-              USE CRIME WAVE (${progress.crimeWaves})
+              USE CRIME WAVE (${formatCount(progress.crimeWaves)})
             </button>
             <button class="btn btn-sm" id="btn-use-henchman" ${progress.henchmen <= 0 ? 'disabled' : ''}>
-              USE HENCHMAN (${progress.henchmen})
+              USE HENCHMAN (${formatCount(progress.henchmen)})
             </button>
             ${ownedSummons
               .map(
@@ -421,7 +422,7 @@ function renderDeckView(): string {
                                   : inOtherSlot
                                     ? 'ALREADY IN DECK (NO DUPLICATES)'
                                     : card.rarity === 'rare'
-                                      ? `ONE-USE · ${copies} LEFT`
+                                      ? `ONE-USE · ${formatCount(copies)} LEFT`
                                     : card.isPassive
                                       ? 'PASSIVE IN HAND'
                                       : `RECHARGE: ${card.cooldown} TURN${card.cooldown > 1 ? 'S' : ''}`
@@ -543,7 +544,7 @@ function renderShopView(): string {
                         <p class="muted">${escapeHtml(item.description)}</p>
                       </div>
                       <button class="btn btn-sm" data-buy-summon="${item.id}" ${progress.gems < item.costGems ? 'disabled' : ''}>
-                        BUY — ${item.costGems} GEMS (OWNED: ${progress.eventSummons[item.id] ?? 0})
+                        BUY — ${item.costGems} GEMS (OWNED: ${formatCount(progress.eventSummons[item.id] ?? 0)})
                       </button>
                     </div>
                   `,
@@ -796,8 +797,8 @@ function renderSummaryModal(): string {
         <div class="summary-grid">
           ${
             s.outcome === 'victory'
-              ? `<div><strong>XP Gained:</strong> +${s.xpGained} XP</div>
-                 <div><strong>Gems Gained:</strong> +${s.gemsGained} Gems</div>
+              ? `<div><strong>XP Gained:</strong> +${formatCount(s.xpGained)} XP</div>
+                 <div><strong>Gems Gained:</strong> +${formatCount(s.gemsGained)} Gems</div>
                  <div><strong>Drops:</strong> ${s.drops.length > 0 ? s.drops.map(escapeHtml).join(', ') : 'None'}</div>
                  ${
                    s.itemDrops.length > 0

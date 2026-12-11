@@ -367,6 +367,29 @@ const checks = {
     }
   },
 
+  async 'big-values-360'() {
+    const BIG = 9999999999;
+    const page = await openGame(360, 740, { init: seedInit({ xp: BIG, gems: BIG, wins: BIG, crimeWaves: BIG, henchmen: BIG }) });
+    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+      await gotoTab(page, tab);
+      const r = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const edge = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().right);
+        const gems = document.querySelector('.stat-gems');
+        return { vw, sw: document.documentElement.scrollWidth, code: edge('#btn-save-code'), sfx: edge('#btn-sfx'), gemsText: gems.textContent, gemsClipped: gems.scrollWidth > gems.clientWidth };
+      });
+      assert(r.sw <= r.vw, `${tab}: page scrolls sideways (${r.sw} > ${r.vw})`);
+      assert(r.code <= r.vw && r.sfx <= r.vw, `${tab}: header buttons pushed off screen (code ${r.code}, sfx ${r.sfx}, width ${r.vw})`);
+      assert(/^10B GEMS$/.test(r.gemsText.trim()), `${tab}: gems should read 10B GEMS, got "${r.gemsText}"`);
+      assert(!r.gemsClipped, `${tab}: gems pill is clipped`);
+    }
+    await gotoTab(page, 'world');
+    const wave = await page.locator('#btn-use-crime-wave').innerText();
+    assert(/\(10B\)/.test(wave), `crime wave button should show 10B, got "${wave}"`);
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
   async 'phone-hero-strip'() {
     // The hero's card tags are hidden on phones. A later display rule once brought them back as 1-letter-wide columns.
     const page = await openGame(390, 780);
@@ -385,7 +408,7 @@ const checks = {
     await a.context().close();
 
     const b = await openGame(1280, 800);
-    assert(!/4321 XP/.test(await b.locator('.hud-stats').innerText()), 'fresh device should not have the progress yet');
+    assert(!/4,321 XP/.test(await b.locator('.hud-stats').innerText()), 'fresh device should not have the progress yet');
     await b.locator('#btn-save-code').click();
     await b.locator('#code-box').fill('not a code');
     await b.locator('#code-restore').click();
@@ -394,7 +417,7 @@ const checks = {
     await b.locator('#code-box').fill(code);
     await Promise.all([b.waitForEvent('load'), b.locator('#code-restore').click()]);
     await b.waitForSelector('.hud-stats');
-    assert(/4321 XP/.test(await b.locator('.hud-stats').innerText()), 'restored progress missing');
+    assert(/4,321 XP/.test(await b.locator('.hud-stats').innerText()), 'restored progress missing');
     assert(b.errors.length === 0, b.errors.join(' | '));
     await b.context().close();
   },
