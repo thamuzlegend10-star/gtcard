@@ -1328,5 +1328,11 @@ function loop(ts: number): void {
 window.addEventListener('resize', syncTaskbarIndicator);
 
 startAutoSync();
+// Offline cache. Needs http(s): browsers refuse service workers on file://, where the game still runs normally.
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+  });
+}
 renderApp();
 requestAnimationFrame(loop);

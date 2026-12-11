@@ -323,6 +323,46 @@ const checks = {
     await page.context().close();
   },
 
+  async 'offline-installable'() {
+    // Service workers need http, so serve the repo on localhost for this one check.
+    const http = require('http');
+    const fs = require('fs');
+    const root = path.join(__dirname, '..');
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+    const server = http.createServer((req, res) => {
+      const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+      const file = path.join(root, rel);
+      if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+      fs.createReadStream(file).pipe(res);
+    });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const base = `http://localhost:${server.address().port}/`;
+    const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    try {
+      await page.goto(base);
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+      await page.reload(); // let the worker take control of the page
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      const cached = await page.evaluate(async () => (await (await caches.open('gt-core-v1')).keys()).map((r) => new URL(r.url).pathname));
+      assert(cached.includes('/game.js') && cached.includes('/game.css'), `bundle not cached: ${cached.join(',')}`);
+      const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+      assert(manifest.name === 'GT Crimefighting' && manifest.icons.length >= 2, 'manifest missing');
+      await context.setOffline(true);
+      await page.reload();
+      await page.waitForSelector('.gt-header');
+      assert(/GT CRIMEFIGHTING/i.test(await page.locator('.brand h1').innerText()), 'game did not load offline');
+    } finally {
+      await context.close();
+      server.close();
+    }
+  },
+
   async 'cycle-intro-once'() {
     const page = await openGame(390, 780, { init: seedInit({}) });
     await startBattle(page, { keepIntro: true });
