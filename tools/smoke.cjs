@@ -39,10 +39,16 @@ async function gotoTab(page, tab) {
   await page.waitForTimeout(250);
 }
 
-async function startBattle(page) {
+async function startBattle(page, { keepIntro = false } = {}) {
   await page.locator('[data-fight]').first().click();
   await page.waitForSelector('canvas');
   await page.waitForTimeout(500);
+  // A first-time player sees the element cycle tip. Most checks skip past it.
+  const ok = page.locator('#btn-cycle-ok');
+  if (!keepIntro && (await ok.count()) > 0) {
+    await ok.click();
+    await page.waitForTimeout(200);
+  }
 }
 
 
@@ -310,6 +316,24 @@ const checks = {
     }
     const tail = await page.evaluate(() => (document.querySelector('main')?.innerText || '').slice(-300).replace(/\s+/g, ' '));
     assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak}; turns ${turns.join(' ')}; ${tail})`);
+    await page.context().close();
+  },
+
+  async 'cycle-intro-once'() {
+    const page = await openGame(390, 780, { init: seedInit({}) });
+    await startBattle(page, { keepIntro: true });
+    assert((await page.locator('#btn-cycle-ok').count()) === 1, 'first fight should show the element cycle tip');
+    const nodes = await page.locator('.cycle-intro .cw-node').count();
+    assert(nodes === 4, `wheel should show 4 elements, saw ${nodes}`);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(200);
+    assert(/TURN 1\b/.test(await page.locator('.stage-pill-turn').innerText()), 'keys must not play behind the tip');
+    await page.locator('#btn-cycle-ok').click();
+    await page.waitForTimeout(200);
+    assert((await page.locator('#btn-cycle-ok').count()) === 0, 'tip should close');
+    const seen = await page.evaluate(() => localStorage.getItem('gt_crimefighting_cycle_seen_v1'));
+    assert(seen === '1', 'tip should be remembered');
+    assert(page.errors.length === 0, page.errors.join(' | '));
     await page.context().close();
   },
 

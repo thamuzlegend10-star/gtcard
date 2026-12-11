@@ -4,6 +4,7 @@ import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
 import { accountLabel, openAccount } from './ui/account';
+import { renderCycleWheel } from './ui/cycleWheel';
 import { describeRecap } from './game/recap';
 import { gemMultiplier, smartness } from './game/villainAI';
 import { startAutoSync } from './net/sync';
@@ -71,6 +72,22 @@ let bpRarity: Rarity | 'all' = 'all';
 let bpNotice = '';
 let currentFps = 60;
 let suppressNextClick = false;
+const CYCLE_SEEN_KEY = 'gt_crimefighting_cycle_seen_v1';
+let showCycleIntro = false;
+function cycleSeen(): boolean {
+  try {
+    return localStorage.getItem(CYCLE_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+function markCycleSeen(): void {
+  try {
+    localStorage.setItem(CYCLE_SEEN_KEY, '1');
+  } catch {
+    // Not remembering is fine: the tip just shows again
+  }
+}
 
 const rng = new SeededRNG(Date.now());
 equippedDeck = sanitizeDeck(equippedDeck, progress);
@@ -142,6 +159,7 @@ function startCrimeFight(crimeUid: string): void {
   refreshDeck();
   battle = createBattleState(crime.villainId, equippedDeck, progress, crime.uid, rng);
   battleDrawerOpen = false;
+  showCycleIntro = !cycleSeen();
   currentView = 'battle';
   renderApp();
 }
@@ -310,6 +328,7 @@ function renderDeckView(): string {
           <div>
             <h2>5-CARD HAND & GEAR</h2>
             <p class="muted">Tap a slot, then pick a card. Rare cards are one-use: a fight uses up each rare card in your hand.</p>
+            <details class="deck-cycle"><summary>Element cycle: what beats what</summary>${renderCycleWheel()}</details>
           </div>
           <div class="action-row preset-row">
             ${DECK_PRESETS.map(
@@ -586,6 +605,7 @@ function renderCodexView(): string {
             ? `<div class="codex-grid">
                 <div class="codex-box">
                   <h3>Element Counter Cycle</h3>
+                  ${renderCycleWheel()}
                   <ul class="codex-list">
                     <li><strong style="color:${ELEMENTS.ice.color}">ICE</strong> beats <strong>FIRE</strong> (cancels Fire)</li>
                     <li><strong style="color:${ELEMENTS.fire.color}">FIRE</strong> beats <strong>MUSCLE</strong> (cancels Muscle)</li>
@@ -682,9 +702,9 @@ function renderBattleView(): string {
       ${
         battleDrawerOpen
           ? `<div class="gt-dialog battle-drawer">
-              <div>
+              <div class="drawer-wheel">
                 <strong>ELEMENT CYCLE</strong>
-                <div class="muted">ICE &gt; FIRE &gt; MUSCLE &gt; LIGHTNING &gt; ICE</div>
+                ${renderCycleWheel()}
               </div>
               <div class="log-box">
                 ${battle.log.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}
@@ -730,8 +750,21 @@ function renderBattleView(): string {
         </div>
       </section>
     </main>
+    ${showCycleIntro && !battle.summary ? renderCycleIntro() : ''}
     ${battle.summary ? renderSummaryModal() : ''}
   `;
+}
+
+function renderCycleIntro(): string {
+  return `
+    <div class="modal-backdrop">
+      <div class="gt-dialog modal-card cycle-intro" role="dialog" aria-modal="true" aria-labelledby="cycle-title">
+        <h2 id="cycle-title">WIN THE ELEMENT FIGHT</h2>
+        ${renderCycleWheel()}
+        <p class="muted">An arrow points at the element it beats. Play the winner and your hit lands while theirs is cancelled. Same element clashes. Open LOG to see this again.</p>
+        <button class="btn btn-primary" id="btn-cycle-ok">GOT IT</button>
+      </div>
+    </div>`;
 }
 
 function renderRecapStrip(): string {
@@ -1052,6 +1085,12 @@ function wireEvents(): void {
     renderApp();
   });
 
+  document.querySelector('#btn-cycle-ok')?.addEventListener('click', () => {
+    showCycleIntro = false;
+    markCycleSeen();
+    renderApp();
+  });
+
   document.querySelector('#btn-pass-turn')?.addEventListener('click', () => {
     if (!battle || battle.phase !== 'fighting') return;
     playTurn(battle, -1, progress, rng);
@@ -1251,7 +1290,7 @@ function wireDragAndDrop(): void {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (currentView !== 'battle' || !battle || battle.phase !== 'fighting') return;
+  if (currentView !== 'battle' || !battle || battle.phase !== 'fighting' || showCycleIntro) return;
   const idx = Number(e.key) - 1;
   if (idx >= 0 && idx <= 4) {
     if (isSlotPlayable(battle.player, battle.villain, idx).playable) {
