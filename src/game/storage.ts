@@ -85,25 +85,9 @@ export function loadProgress(): PlayerProgress {
   }
 }
 
-let saveListener: (() => void) | null = null;
-
-/** Called after any successful local save. Used by cloud sync. */
-export function setSaveListener(fn: (() => void) | null): void {
-  saveListener = fn;
-}
-
-function notifySaved(): void {
-  try {
-    saveListener?.();
-  } catch {
-    // A sync problem must never break saving
-  }
-}
-
 export function saveProgress(progress: PlayerProgress): void {
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-    notifySaved();
   } catch {
     // Ignore storage quota errors
   }
@@ -126,7 +110,6 @@ export function loadEquippedDeck(): [string, string, string, string, string] {
 export function saveEquippedDeck(deck: [string, string, string, string, string]): void {
   try {
     localStorage.setItem(DECK_KEY, JSON.stringify(deck));
-    notifySaved();
   } catch {
     // Ignore storage quota errors
   }
@@ -146,7 +129,6 @@ export function loadWorldCrimes(): WorldCrime[] {
 export function saveWorldCrimes(crimes: WorldCrime[]): void {
   try {
     localStorage.setItem(WORLD_CRIMES_KEY, JSON.stringify(crimes));
-    notifySaved();
   } catch {
     // Ignore storage quota errors
   }

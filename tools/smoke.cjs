@@ -29,7 +29,7 @@ async function openGame(width = 1280, height = 800, opts = {}) {
     }
   });
   if (opts.init) await page.addInitScript(opts.init.fn, opts.init.arg);
-  await page.goto(URL);
+  await page.goto(opts.url || URL);
   await page.waitForTimeout(500);
   return page;
 }
@@ -74,6 +74,26 @@ const LOOK_SEED = {
   backpack: { messy_bedhead: 1, plain_domino_mask: 1, striped_rookie_suit: 1, bedsheet_cape: 1, blade_fragment: 1, rookie_star: 1 },
 };
 const LOOK_EQUIPPED = { hair: 'messy_bedhead', mask: 'plain_domino_mask', suit: 'striped_rookie_suit', cape: 'bedsheet_cape', weapon: 'blade_fragment', badge: 'rookie_star' };
+
+// Serves the repo over http on a free port. Needed for service workers, and for checks that reload the page.
+async function serveRepo() {
+  const http = require('http');
+  const fs = require('fs');
+  const root = path.join(__dirname, '..');
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  const server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+    const file = path.join(root, rel);
+    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { server, base: `http://localhost:${server.address().port}/` };
+}
 
 async function heroPixels(page) {
   return page.evaluate(() => {
@@ -324,23 +344,7 @@ const checks = {
   },
 
   async 'offline-installable'() {
-    // Service workers need http, so serve the repo on localhost for this one check.
-    const http = require('http');
-    const fs = require('fs');
-    const root = path.join(__dirname, '..');
-    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-    const server = http.createServer((req, res) => {
-      const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
-      const file = path.join(root, rel);
-      if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
-      fs.createReadStream(file).pipe(res);
-    });
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    const base = `http://localhost:${server.address().port}/`;
+    const { server, base } = await serveRepo();
     const context = await browser.newContext({ viewport: { width: 390, height: 780 } });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
@@ -361,6 +365,38 @@ const checks = {
       await context.close();
       server.close();
     }
+  },
+
+  async 'phone-hero-strip'() {
+    // The hero's card tags are hidden on phones. A later display rule once brought them back as 1-letter-wide columns.
+    const page = await openGame(390, 780);
+    const visible = await page.evaluate(() => [...document.querySelectorAll('.loadout-items .mini-card-tag')].filter((e) => e.offsetParent !== null).length);
+    assert(visible === 0, `${visible} hero card tags should be hidden on a phone`);
+    await page.context().close();
+  },
+
+  async 'save-code-roundtrip'() {
+    const a = await openGame(1280, 800, { init: seedInit({ xp: 4321, wins: 9 }) });
+    await a.locator('#btn-save-code').click();
+    await a.locator('#code-make').click();
+    const code = await a.locator('#code-box').inputValue();
+    assert(code.length > 40, 'no code made');
+    assert(/XP/.test(await a.locator('.modal-card').innerText()), 'dialog should describe this device');
+    await a.context().close();
+
+    const b = await openGame(1280, 800);
+    assert(!/4321 XP/.test(await b.locator('.hud-stats').innerText()), 'fresh device should not have the progress yet');
+    await b.locator('#btn-save-code').click();
+    await b.locator('#code-box').fill('not a code');
+    await b.locator('#code-restore').click();
+    assert(/does not look right/.test(await b.locator('#code-note').innerText()), 'bad code should be rejected');
+    b.on('dialog', (d) => d.accept());
+    await b.locator('#code-box').fill(code);
+    await Promise.all([b.waitForEvent('load'), b.locator('#code-restore').click()]);
+    await b.waitForSelector('.hud-stats');
+    assert(/4321 XP/.test(await b.locator('.hud-stats').innerText()), 'restored progress missing');
+    assert(b.errors.length === 0, b.errors.join(' | '));
+    await b.context().close();
   },
 
   async 'cycle-intro-once'() {
@@ -436,7 +472,9 @@ const checks = {
   },
 
   async 'backpack-equip-persists'() {
-    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }) });
+    // Served over http: headless Chromium sometimes drops file:// localStorage on reload, which made this check flaky.
+    const { server, base } = await serveRepo();
+    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }), url: base });
     await gotoTab(page, 'backpack');
     await page.locator('[data-equip="messy_bedhead"]').click();
     assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'card should now offer UNEQUIP');
@@ -450,6 +488,7 @@ const checks = {
     await page.locator('[data-unequip="hair"]').click();
     assert((await stored()) === null, 'unequip not saved');
     await page.context().close();
+    server.close();
   },
 
   async 'backpack-locked'() {
