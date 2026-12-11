@@ -2327,3 +2327,11 @@ body {
 .deck-cycle { margin-top: 6px; }
 .deck-cycle summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
 .drawer-wheel .cycle-wheel { width: min(100%, 11rem); }
+
+/* ── Element glyphs next to color-coded labels (shape, not only color) ── */
+.card-el, .slot-meta, .mini-card-tag, .recap-chip { display: inline-flex; align-items: center; gap: 3px; }
+.card-el .el-glyph, .slot-meta .el-glyph, .mini-card-tag .el-glyph, .recap-chip .el-glyph { flex: none; }
+@media (max-width: 420px) {
+  .card-el { font-size: 0.6rem; gap: 0; letter-spacing: 0; min-width: 0; flex-direction: column; }
+  .card-el .el-glyph { width: 14px; height: 14px; }
+}

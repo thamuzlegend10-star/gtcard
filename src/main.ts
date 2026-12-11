@@ -230,7 +230,7 @@ function renderWorldView(): string {
           ${equippedDeck
             .map((id) => {
               const c = getCardById(id);
-              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${escapeHtml(c.name)}</span>`;
+              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${elementGlyphSvg(c.element, 14)}${escapeHtml(c.name)}</span>`;
             })
             .join('')}
         </div>
@@ -273,7 +273,7 @@ function renderWorldView(): string {
                         : v.hand
                             .map((id) => {
                               const c = getCardById(id);
-                              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${escapeHtml(c.name)}</span>`;
+                              return `<span class="mini-card-tag" style="border-color:${ELEMENTS[c.element].color}">${elementGlyphSvg(c.element, 14)}${escapeHtml(c.name)}</span>`;
                             })
                             .join('');
                     return `
@@ -348,7 +348,7 @@ function renderDeckView(): string {
                     <span class="slot-num">${idx + 1}</span>
                     <div>
                       <div class="slot-name">${softHyphenate(escapeHtml(c.name))}</div>
-                      <div class="slot-meta">${meta.label} · ${c.isPassive ? 'PASSIVE' : `CD ${c.cooldown}`}</div>
+                      <div class="slot-meta">${elementGlyphSvg(c.element, 14)} ${meta.label} · ${c.isPassive ? 'PASSIVE' : `CD ${c.cooldown}`}</div>
                     </div>
                   </button>
                 `;
@@ -738,7 +738,7 @@ function renderBattleView(): string {
                   ${check.playable && battle!.phase === 'fighting' ? '' : 'disabled'}>
                   <div class="card-top">
                     <span class="card-key">${idx + 1}</span>
-                    <span>${meta.label}</span>
+                    <span class="card-el">${elementGlyphSvg(card.element, 14)}${meta.label}</span>
                     <span class="card-status${check.playable ? ' ready' : ''}">${check.playable ? 'READY' : escapeHtml(check.reason ?? 'LOCKED')}</span>
                   </div>
                   <div class="card-name">${softHyphenate(escapeHtml(card.name))}</div>
@@ -773,7 +773,7 @@ function renderRecapStrip(): string {
   if (!r) return `<div class="gt-dialog latest-strip">${escapeHtml(battle.latestAction)}</div>`;
   const t = describeRecap(r);
   const chip = (name: string | null, el: CardElement | null) =>
-    `<span class="recap-chip" style="--el-color:${el ? ELEMENTS[el].color : 'var(--color-ink)'}">${escapeHtml(name ?? 'Pass')}${el ? ` · ${ELEMENTS[el].label}` : ''}</span>`;
+    `<span class="recap-chip" style="--el-color:${el ? ELEMENTS[el].color : 'var(--color-ink)'}">${el ? elementGlyphSvg(el, 16) : ''}${escapeHtml(name ?? 'Pass')}${el ? ` · ${ELEMENTS[el].label}` : ''}</span>`;
   return `<div class="gt-dialog latest-strip recap-strip" data-turn="${r.turn}" aria-live="polite">
     <div class="recap-cards">${chip(r.heroCard, r.heroElement)}<span class="recap-vs">VS</span>${chip(r.villainCard, r.villainElement)}</div>
     <div class="recap-text"><span class="sr-only">${escapeHtml(t.headline)} </span>${escapeHtml(t.result)}</div>
