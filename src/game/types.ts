@@ -115,6 +115,7 @@ export interface BattleState {
   villain: CombatantState;
   villainPendingSlot: number; // Pre-picked slot for this turn (revealed if Super Speed is active!)
   villainSeenHistory: string[]; // Card names/elements seen so far
+  heroElementHistory: ElementType[]; // Hero's recent elements, used by smarter villains
   log: string[];
   latestAction: string;
   callout: string;

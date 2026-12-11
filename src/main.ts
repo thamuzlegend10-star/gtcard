@@ -4,6 +4,7 @@ import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
 import { accountLabel, openAccount } from './ui/account';
+import { gemMultiplier, smartness } from './game/villainAI';
 import { startAutoSync } from './net/sync';
 import { softHyphenate } from './ui/hyphenate';
 import './style.css';
@@ -263,6 +264,7 @@ function renderWorldView(): string {
                         </div>
                         <div class="crime-hand-list">${handPreview}</div>
                         <p class="muted">${escapeHtml(v.strategyHint)}</p>
+                        ${smartnessNote(v.tier)}
                         <button class="btn btn-primary btn-sm" data-fight="${crime.uid}">FIGHT VILLAIN</button>
                       </article>
                     `;
@@ -273,6 +275,13 @@ function renderWorldView(): string {
       </section>
     </main>
   `;
+}
+
+function smartnessNote(tier: VillainTier): string {
+  const mult = gemMultiplier(tier);
+  if (smartness(tier) === 0) return '';
+  const how = smartness(tier) >= 0.8 ? 'Reads your moves well' : 'Sometimes reads your moves';
+  return `<p class="smart-note">${how} · Gems x${mult}</p>`;
 }
 
 function renderDeckView(): string {

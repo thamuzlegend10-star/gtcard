@@ -2261,3 +2261,5 @@ body {
 .account-backup summary { cursor: pointer; font-weight: 700; padding: 0.3rem 0; }
 .account-backup[open] { display: grid; gap: 0.5rem; }
 @media (max-width: 480px) { #btn-account { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+
+.smart-note { margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--color-ink); }

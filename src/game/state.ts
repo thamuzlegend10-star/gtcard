@@ -14,7 +14,8 @@ import type {
   CombatantStatuses,
   PlayerProgress,
 } from './types';
-import { getVillainById, resolveVillainHand } from './villains';
+import { getVillainById, resolveVillainHand, type VillainTier } from './villains';
+import { chooseVillainSlot, gemMultiplier, predictHeroElement } from './villainAI';
 
 function createEmptyStatuses(): CombatantStatuses {
   return {
@@ -83,10 +84,22 @@ export function getPlayableSlots(combatant: CombatantState, opponent: CombatantS
   return slots;
 }
 
-function pickVillainSlot(villain: CombatantState, player: CombatantState, rng: SeededRNG): number {
+function pickVillainSlot(
+  villain: CombatantState,
+  player: CombatantState,
+  rng: SeededRNG,
+  tier: VillainTier,
+  heroHistory: readonly ElementType[],
+): number {
   const playable = getPlayableSlots(villain, player);
   if (playable.length === 0) return -1;
-  return rng.pick(playable);
+  const handElements = player.hand.map((id) => getCardById(id).element).filter((e): e is ElementType => e !== 'cosmic');
+  const predicted = predictHeroElement(heroHistory, handElements);
+  const choices = playable.map((slot) => {
+    const e = getCardById(villain.hand[slot]).element;
+    return { slot, element: e === 'cosmic' ? null : e };
+  });
+  return chooseVillainSlot(choices, predicted, tier, rng);
 }
 
 export function createBattleState(
@@ -118,7 +131,7 @@ export function createBattleState(
     statuses: createEmptyStatuses(),
   };
 
-  const firstPending = pickVillainSlot(villain, player, rng);
+  const firstPending = pickVillainSlot(villain, player, rng, template.tier, []);
 
   return {
     crimeUid,
@@ -132,6 +145,7 @@ export function createBattleState(
     villain,
     villainPendingSlot: firstPending,
     villainSeenHistory: [],
+    heroElementHistory: [],
     log: [`Battle started against ${template.name} (${villainMaxHp} Life).`],
     latestAction: `${template.name} appeared! Choose a card to play.`,
     callout: 'CRIME IN PROGRESS!',
@@ -626,6 +640,11 @@ export function playTurn(
   }
   v.statuses.exhaustedTurns = 0;
 
+  if (pSpec.element) {
+    state.heroElementHistory.push(pSpec.element);
+    if (state.heroElementHistory.length > 6) state.heroElementHistory.shift();
+  }
+
   if (vSpec.card && vSpec.element) {
     state.villainSeenHistory.push(`${vSpec.card.name} (${ELEMENTS[vSpec.element].label})`);
     if (state.villainSeenHistory.length > 6) state.villainSeenHistory.shift();
@@ -842,7 +861,7 @@ export function playTurn(
   }
 
   state.turn += 1;
-  state.villainPendingSlot = pickVillainSlot(v, p, rng);
+  state.villainPendingSlot = pickVillainSlot(v, p, rng, state.villainTier, state.heroElementHistory);
 
   finalizeBattleIfEnded(state, progress, rng);
   return state.phase;
@@ -905,7 +924,7 @@ export function grantVictoryRewards(
 ): BattleResultSummary {
   const template = getVillainById(state.villainId);
   const xpGained = template.xpReward + (progress.equippedMask ? 200 : 0);
-  const baseGems = rng.pick([100, 200, 500]);
+  const baseGems = Math.round(rng.pick([100, 200, 500]) * gemMultiplier(template.tier));
   const gemsGained = baseGems + (progress.equippedBurger ? 100 : 0);
 
   progress.xp += xpGained;
