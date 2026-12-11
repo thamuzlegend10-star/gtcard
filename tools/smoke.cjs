@@ -57,7 +57,11 @@ const SEED_FLAG = '__seededProgress';
 function seedInit(partial) {
   return {
     fn: ([progressKey, crimesKey, villainId, part, flag]) => {
-      if (localStorage.getItem(flag)) return;
+      // window.name survives a reload but not a new context. Reading the flag from localStorage here was not
+      // reliable at document start in headless Chromium: now and then it came back empty on reload, and the
+      // seed overwrote the progress the test had just saved (the backpack-equip-persists flake).
+      if (window.name === flag || localStorage.getItem(flag)) return;
+      window.name = flag;
       localStorage.setItem(progressKey, JSON.stringify(part));
       localStorage.setItem(crimesKey, JSON.stringify([{ uid: 'smoke-1', villainId, source: 'henchman', expiresAtLabel: '24h' }]));
       localStorage.setItem(flag, '1');
@@ -401,7 +405,8 @@ const checks = {
     await page.reload();
     await page.waitForTimeout(400);
     await gotoTab(page, 'backpack');
-    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'equip lost after reload');
+    const after = await page.evaluate((k) => ({ wn: window.name, flag: localStorage.getItem('__seededProgress'), keys: Object.keys(localStorage), raw: (localStorage.getItem(k) || '').slice(0, 80), eq: JSON.parse(localStorage.getItem(k) || '{}').equipped, view: document.querySelector('.taskbar-tab.active')?.textContent, n: document.querySelectorAll('[data-equip],[data-unequip]').length }), PROGRESS_KEY);
+    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'equip lost after reload ' + JSON.stringify(after));
     await page.locator('[data-unequip="hair"]').click();
     assert((await stored()) === null, 'unequip not saved');
     await page.context().close();
