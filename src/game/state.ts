@@ -146,6 +146,7 @@ export function createBattleState(
     villainPendingSlot: firstPending,
     villainSeenHistory: [],
     heroElementHistory: [],
+    lastTurn: null,
     log: [`Battle started against ${template.name} (${villainMaxHp} Life).`],
     latestAction: `${template.name} appeared! Choose a card to play.`,
     callout: 'CRIME IN PROGRESS!',
@@ -592,6 +593,8 @@ export function playTurn(
 
   const p = state.player;
   const v = state.villain;
+  const heroHpBefore = p.hp;
+  const villainHpBefore = v.hp;
 
   // 1. Start-of-turn upkeep (Regeneration, Zombies, Thunderstorm)
   if (p.statuses.regenNextTurn > 0) {
@@ -802,6 +805,17 @@ export function playTurn(
   const pName = pSpec.card?.name ?? 'Pass';
   const vName = vSpec.card?.name ?? 'Pass';
   state.latestAction = `Turn ${state.turn}: Hero [${pName}] vs ${v.name} [${vName}]`;
+  state.lastTurn = {
+    turn: state.turn,
+    heroSlot: pSpec.card ? pSpec.slotIndex : -1,
+    heroCard: pSpec.card?.name ?? null,
+    heroElement: pSpec.card?.element ?? null,
+    villainCard: vSpec.card?.name ?? null,
+    villainElement: vSpec.card?.element ?? null,
+    villainName: v.name,
+    heroLost: Math.max(0, heroHpBefore - p.hp),
+    villainLost: Math.max(0, villainHpBefore - v.hp),
+  };
   if (pSpec.reflectedByMirror !== vSpec.reflectedByMirror) {
     state.callout = 'REFLECTED!';
     state.calloutColor = '#69db7c';

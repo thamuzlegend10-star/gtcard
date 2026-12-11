@@ -4,6 +4,7 @@ import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
 import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
 import { accountLabel, openAccount } from './ui/account';
+import { describeRecap } from './game/recap';
 import { gemMultiplier, smartness } from './game/villainAI';
 import { startAutoSync } from './net/sync';
 import { softHyphenate } from './ui/hyphenate';
@@ -13,6 +14,7 @@ import { SeededRNG } from './engine/rng';
 import { addRareCopy, isCardAvailable, ownedCopies, sanitizeDeck } from './game/cardStock';
 import { CARD_CATALOG, DECK_PRESETS, getCardById } from './game/cards';
 import { ELEMENTS } from './game/elements';
+import type { CardElement } from './game/elements';
 import { ACHIEVEMENTS, BASE_ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
 import { COLLECTION_ACHIEVEMENTS } from './game/collection';
 import {
@@ -675,7 +677,7 @@ function renderBattleView(): string {
         <div class="arena-drop-banner">DROP CARD HERE TO PLAY</div>
       </div>
 
-      <div class="gt-dialog latest-strip">${escapeHtml(battle.latestAction)}</div>
+      ${renderRecapStrip()}
 
       ${
         battleDrawerOpen
@@ -693,13 +695,15 @@ function renderBattleView(): string {
 
       <section class="gt-dialog battle-hand-wrap">
         <div class="battle-notice">
-          <span class="battle-hint">CHOOSE A CARD (KEYS 1–5) · CARD INFO HIDDEN DURING BATTLE</span>
+          <span class="turn-prompt">${battle.phase === 'fighting' ? `YOUR TURN · TURN ${battle.turn}` : ''}</span>
+          <span class="battle-hint">PICK A CARD (KEYS 1–5) · HOLD A CARD FOR INFO</span>
           ${
             !canPlayAny && battle.phase === 'fighting'
               ? `<button class="btn btn-primary btn-sm" id="btn-pass-turn">PASS TURN (NO PLAYABLE CARDS)</button>`
               : ''
           }
         </div>
+        <div class="card-info" id="card-info" role="status" hidden></div>
         <div class="battle-hand-grid">
           ${battle.player.hand
             .map((cardId, idx) => {
@@ -707,8 +711,9 @@ function renderBattleView(): string {
               const meta = ELEMENTS[card.element];
               const check = isSlotPlayable(battle!.player, battle!.villain, idx);
               return `
-                <button class="deck-card ${check.playable ? '' : 'disabled'}"
+                <button class="deck-card ${check.playable ? '' : 'disabled'}${battle!.lastTurn?.heroSlot === idx ? ' just-played' : ''}"
                   style="--el-color:${meta.color}"
+                  data-info="${escapeHtml(`${card.name}: ${card.info}`)}"
                   data-play-slot="${idx}"
                   ${check.playable && battle!.phase === 'fighting' ? '' : 'disabled'}>
                   <div class="card-top">
@@ -727,6 +732,19 @@ function renderBattleView(): string {
     </main>
     ${battle.summary ? renderSummaryModal() : ''}
   `;
+}
+
+function renderRecapStrip(): string {
+  if (!battle) return '';
+  const r = battle.lastTurn;
+  if (!r) return `<div class="gt-dialog latest-strip">${escapeHtml(battle.latestAction)}</div>`;
+  const t = describeRecap(r);
+  const chip = (name: string | null, el: CardElement | null) =>
+    `<span class="recap-chip" style="--el-color:${el ? ELEMENTS[el].color : 'var(--color-ink)'}">${escapeHtml(name ?? 'Pass')}${el ? ` · ${ELEMENTS[el].label}` : ''}</span>`;
+  return `<div class="gt-dialog latest-strip recap-strip" data-turn="${r.turn}" aria-live="polite">
+    <div class="recap-cards">${chip(r.heroCard, r.heroElement)}<span class="recap-vs">VS</span>${chip(r.villainCard, r.villainElement)}</div>
+    <div class="recap-text"><span class="sr-only">${escapeHtml(t.headline)} </span>${escapeHtml(t.result)}</div>
+  </div>`;
 }
 
 function renderSummaryModal(): string {
@@ -1041,6 +1059,8 @@ function wireEvents(): void {
     renderApp();
   });
 
+  wireCardInfoHold();
+
   document.querySelectorAll<HTMLElement>('[data-play-slot]').forEach((el) => {
     el.addEventListener('click', () => {
       if (suppressNextClick || !battle || battle.phase !== 'fighting') return;
@@ -1063,6 +1083,46 @@ function wireEvents(): void {
     battle = null;
     currentView = 'world';
     renderApp();
+  });
+}
+
+/** Hold a card in battle to read what it does. A short tap still plays it. */
+function wireCardInfoHold(): void {
+  const box = document.querySelector<HTMLElement>('#card-info');
+  if (!box) return;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  document.querySelectorAll<HTMLElement>('[data-play-slot]').forEach((el) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let x0 = 0;
+    let y0 = 0;
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+    };
+    el.addEventListener('pointerdown', (e) => {
+      x0 = e.clientX;
+      y0 = e.clientY;
+      cancel();
+      timer = setTimeout(() => {
+        timer = undefined;
+        box.textContent = el.dataset.info ?? '';
+        box.hidden = false;
+        suppressNextClick = true;
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          box.hidden = true;
+        }, 4000);
+        setTimeout(() => {
+          suppressNextClick = false;
+        }, 700);
+      }, 450);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel();
+    });
+    el.addEventListener('pointerup', cancel);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 }
 

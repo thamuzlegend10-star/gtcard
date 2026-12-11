@@ -1,5 +1,6 @@
 import type { CardElement, ElementType } from './elements';
 import type { VillainTier } from './villains';
+import type { TurnRecap } from './recap';
 import type { ItemKind } from './items';
 
 export interface ItemDrop {
@@ -115,6 +116,7 @@ export interface BattleState {
   villain: CombatantState;
   villainPendingSlot: number; // Pre-picked slot for this turn (revealed if Super Speed is active!)
   villainSeenHistory: string[]; // Card names/elements seen so far
+  lastTurn: TurnRecap | null; // What happened on the previous turn, for the recap strip
   heroElementHistory: ElementType[]; // Hero's recent elements, used by smarter villains
   log: string[];
   latestAction: string;
