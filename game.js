@@ -57,7 +57,7 @@
       <div class="taskbar-left">
         <div class="taskbar-dock" role="tablist" aria-label="Main navigation">
           <div class="taskbar-indicator" id="taskbar-indicator"></div>
-          ${[{id:"world",label:`WORLD<span class="tab-count"> (${O.length})</span>`},{id:"deck",label:'DECK<span class="lbl-long"> & GEAR</span>'},{id:"shop",label:"SHOP"},{id:"backpack",label:"BACKPACK"},{id:"codex",label:"GUIDE"}].map((r)=>`<button class="taskbar-tab ${z===r.id?"active":""}" role="tab" aria-selected="${z===r.id}" data-nav="${r.id}">${r.label}</button>`).join("")}
+          ${[{id:"world",label:`WORLD<span class="tab-count"> (${O.length})</span>`},{id:"deck",label:'DECK<span class="lbl-long"> & GEAR</span>'},{id:"shop",label:"SHOP"},{id:"backpack",label:"BACKPACK"},{id:"codex",label:'GUIDE<span class="lbl-long"> & ACHIEVEMENTS</span>'}].map((r)=>`<button class="taskbar-tab ${z===r.id?"active":""}" role="tab" aria-selected="${z===r.id}" data-nav="${r.id}">${r.label}</button>`).join("")}
         </div>
       </div>
       <div class="taskbar-right">
@@ -273,7 +273,7 @@
           <div class="sub-tabs">
             <button class="sub-tab ${we==="rules"?"active":""}" data-codex-tab="rules">RULES</button>
             <button class="sub-tab ${we==="villains"?"active":""}" data-codex-tab="villains">VILLAINS (19)</button>
-            <button class="sub-tab ${we==="trophies"?"active":""}" data-codex-tab="trophies">TROPHIES (${d.achievements.length}/${ze.length})</button>
+            <button class="sub-tab ${we==="trophies"?"active":""}" data-codex-tab="trophies">ACHIEVEMENTS (${d.achievements.length}/${ze.length})</button>
           </div>
         </div>
 

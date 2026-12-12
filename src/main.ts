@@ -190,7 +190,7 @@ function renderTaskbar(): string {
     { id: 'deck', label: 'DECK<span class="lbl-long"> & GEAR</span>' },
     { id: 'shop', label: 'SHOP' },
     { id: 'backpack', label: 'BACKPACK' },
-    { id: 'codex', label: 'GUIDE' },
+    { id: 'codex', label: 'GUIDE<span class="lbl-long"> & ACHIEVEMENTS</span>' },
   ];
   return `
     <footer class="gt-taskbar" aria-label="Main bar">
@@ -590,7 +590,7 @@ function renderCodexView(): string {
           <div class="sub-tabs">
             <button class="sub-tab ${codexSubTab === 'rules' ? 'active' : ''}" data-codex-tab="rules">RULES</button>
             <button class="sub-tab ${codexSubTab === 'villains' ? 'active' : ''}" data-codex-tab="villains">VILLAINS (19)</button>
-            <button class="sub-tab ${codexSubTab === 'trophies' ? 'active' : ''}" data-codex-tab="trophies">TROPHIES (${progress.achievements.length}/${ACHIEVEMENTS.length})</button>
+            <button class="sub-tab ${codexSubTab === 'trophies' ? 'active' : ''}" data-codex-tab="trophies">ACHIEVEMENTS (${progress.achievements.length}/${ACHIEVEMENTS.length})</button>
           </div>
         </div>
 
