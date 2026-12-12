@@ -13,7 +13,7 @@ import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
 import { addRareCopy, isCardAvailable, ownedCopies, sanitizeDeck } from './game/cardStock';
-import { CARD_CATALOG, DECK_PRESETS, getCardById } from './game/cards';
+import { CARD_CATALOG, getCardById } from './game/cards';
 import { ELEMENTS } from './game/elements';
 import type { CardElement } from './game/elements';
 import { ACHIEVEMENTS, BASE_ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG } from './game/gear';
@@ -329,11 +329,6 @@ function renderDeckView(): string {
             <p class="muted">Tap a slot, then pick a card. Rare cards are one-use: a fight uses up each rare card in your hand.</p>
             <details class="deck-cycle"><summary>Element cycle: what beats what</summary>${renderCycleWheel()}</details>
           </div>
-          <div class="action-row preset-row">
-            ${DECK_PRESETS.map(
-              (p) => `<button class="btn btn-sm" data-preset="${p.id}">${escapeHtml(p.name)}</button>`,
-            ).join('')}
-          </div>
         </div>
 
         <div class="deck-layout">
@@ -345,7 +340,8 @@ function renderDeckView(): string {
                 return `
                   <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}" style="--el-color:${meta.color}">
                     <span class="slot-num">${idx + 1}</span>
-                    <div>
+                    <span class="slot-glyph" aria-hidden="true">${elementGlyphSvg(c.element, 16)}</span>
+                    <div class="slot-text">
                       <div class="slot-name">${softHyphenate(escapeHtml(c.name))}</div>
                       <div class="slot-meta">${elementGlyphSvg(c.element, 14)} ${meta.label} · ${c.isPassive ? 'PASSIVE' : `CD ${c.cooldown}`}</div>
                     </div>
@@ -1005,16 +1001,6 @@ function wireEvents(): void {
       equippedDeck[selectedDeckSlot] = id;
       saveEquippedDeck(equippedDeck);
       selectedDeckSlot = (selectedDeckSlot + 1) % 5;
-      renderApp();
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>('[data-preset]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const preset = DECK_PRESETS.find((p) => p.id === el.dataset.preset);
-      if (!preset) return;
-      equippedDeck = [...preset.hand] as [string, string, string, string, string];
-      saveEquippedDeck(equippedDeck);
       renderApp();
     });
   });

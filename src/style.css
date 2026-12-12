@@ -2517,3 +2517,84 @@ body {
     line-height: 1.05;
   }
 }
+
+/* ── Deck slots: flat tiles with an element edge; the selected one inverts ── */
+.slot-glyph { display: none; }
+.slot-card {
+  box-shadow: inset 5px 0 0 var(--el-color, var(--color-ink));
+  padding-left: 16px;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.slot-card.selected {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  transform: none;
+  box-shadow: inset 5px 0 0 var(--el-color, var(--color-ink));
+}
+.slot-card.selected .slot-meta { color: var(--color-paper); opacity: 0.8; }
+.slot-card.selected .slot-num { border-color: var(--color-paper); }
+
+@media (max-width: 768px) {
+  .slot-card {
+    position: relative;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: 74px;
+    padding: 12px 2px 6px;
+    box-shadow: inset 0 5px 0 var(--el-color, var(--color-ink));
+  }
+  .slot-card.selected {
+    box-shadow: inset 0 5px 0 var(--el-color, var(--color-ink));
+    outline: 0;
+  }
+  .slot-num {
+    position: absolute;
+    top: 9px;
+    left: 5px;
+    width: auto;
+    height: auto;
+    border: 0;
+    background: none;
+    border-radius: 0;
+    font-size: 0.65rem;
+    color: var(--color-text-muted);
+  }
+  .slot-card.selected .slot-num { color: var(--color-paper); opacity: 0.8; }
+  .slot-glyph { display: inline-flex; margin-top: 2px; }
+  .slot-card.selected .slot-name { color: var(--color-paper); }
+}
+
+/* ── Element cycle wheel: arrows flow, elements take turns lighting up ── */
+.cw-arrows line {
+  stroke-dasharray: 5 4;
+  animation: cw-flow 1.1s linear infinite;
+}
+.cw-node {
+  --i: 0;
+  animation:
+    cw-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards,
+    cw-turn 6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.09s), calc(var(--i) * 1.5s);
+}
+.cw-node:nth-of-type(2) { --i: 1; }
+.cw-node:nth-of-type(3) { --i: 2; }
+.cw-node:nth-of-type(4) { --i: 3; }
+.cw-center { animation: cw-breathe 3s ease-in-out infinite; }
+.deck-cycle[open] .cycle-wheel { animation: cw-open 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.deck-cycle summary { transition: color 0.15s ease; }
+
+@keyframes cw-flow { to { stroke-dashoffset: -9; } }
+@keyframes cw-pop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes cw-turn {
+  0%, 30%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 transparent; }
+  10% { transform: translate(-50%, -50%) scale(1.12); box-shadow: 3px 3px 0 var(--color-ink); }
+}
+@keyframes cw-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes cw-open {
+  from { opacity: 0; transform: translateY(-8px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
