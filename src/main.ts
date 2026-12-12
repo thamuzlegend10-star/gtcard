@@ -190,12 +190,11 @@ function renderTaskbar(): string {
     { id: 'deck', label: 'DECK<span class="lbl-long"> & GEAR</span>' },
     { id: 'shop', label: 'SHOP' },
     { id: 'backpack', label: 'BACKPACK' },
-    { id: 'codex', label: 'CODEX' },
+    { id: 'codex', label: 'GUIDE' },
   ];
   return `
-    <footer class="gt-taskbar" aria-label="Command taskbar">
+    <footer class="gt-taskbar" aria-label="Main bar">
       <div class="taskbar-left">
-        <span class="taskbar-brand">TASKBAR</span>
         <div class="taskbar-dock" role="tablist" aria-label="Main navigation">
           <div class="taskbar-indicator" id="taskbar-indicator"></div>
           ${tabs
@@ -587,7 +586,7 @@ function renderCodexView(): string {
     <main class="view-panel view-animate">
       <section class="gt-dialog view-panel">
         <div class="section-bar">
-          <h2>CRIMEFIGHTING CODEX</h2>
+          <h2>CRIMEFIGHTING GUIDE</h2>
           <div class="sub-tabs">
             <button class="sub-tab ${codexSubTab === 'rules' ? 'active' : ''}" data-codex-tab="rules">RULES</button>
             <button class="sub-tab ${codexSubTab === 'villains' ? 'active' : ''}" data-codex-tab="villains">VILLAINS (19)</button>
