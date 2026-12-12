@@ -3,6 +3,7 @@ import { DEFAULT_HAND } from './cards';
 import { ITEM_KINDS, emptyEquipped, getItemById, itemIdByName } from './items';
 import type { ItemKind } from './items';
 import type { PlayerProgress, WorldCrime } from './types';
+import { sanitizeUnlockedGear } from './gear';
 
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
 const DECK_KEY = 'gt_crimefighting_deck_v1';
@@ -76,7 +77,7 @@ export function loadProgress(): PlayerProgress {
       eventSummons: parsed.eventSummons ?? {},
       unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
       rareCopies: withRareCopies(parsed),
-      unlockedGear: Array.isArray(parsed.unlockedGear) ? parsed.unlockedGear : [],
+      unlockedGear: sanitizeUnlockedGear(parsed.unlockedGear),
       defeatedVillains: Array.isArray(parsed.defeatedVillains) ? parsed.defeatedVillains : [],
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
     };

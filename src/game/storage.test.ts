@@ -72,3 +72,20 @@ describe('storage backpack', () => {
     expect(saved.backpack).toEqual({ [id('Anubis Mask')]: 1 });
   });
 });
+
+describe('sanitizeUnlockedGear', () => {
+  test('keeps real gear once, drops unknown ids left by old saves, ignores non-arrays', async () => {
+    const { sanitizeUnlockedGear } = await import('./gear');
+    expect(sanitizeUnlockedGear(['super_logo_crown', 'kamishimo', 'super_logo_crown', 42, 'macho_mustache'])).toEqual(['super_logo_crown', 'macho_mustache']);
+    expect(sanitizeUnlockedGear(['kamishimo', 'blanket_cape'])).toEqual([]);
+    expect(sanitizeUnlockedGear(undefined)).toEqual([]);
+    expect(sanitizeUnlockedGear('super_logo_crown')).toEqual([]);
+  });
+});
+
+describe('loading a save with leftover cosmetic ids in unlockedGear', () => {
+  test('drops them so the Gear tab count and list stay honest', () => {
+    store.set(KEY, JSON.stringify({ unlockedGear: ['kamishimo', 'halo_of_embers', 'macho_mustache'] }));
+    expect(loadProgress().unlockedGear).toEqual(['macho_mustache']);
+  });
+});

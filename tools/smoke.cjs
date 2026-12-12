@@ -405,6 +405,18 @@ const checks = {
     await page.context().close();
   },
 
+  async 'gear-tab-old-save'() {
+    // Old saves kept cosmetic ids in unlockedGear. The Gear tab then said (7) and showed a blank panel.
+    const page = await openGame(390, 800, { init: seedInit({ unlockedGear: ['kamishimo', 'halo_of_embers', 'blanket_cape'] }) });
+    await gotoTab(page, 'deck');
+    await page.locator('.sub-tab', { hasText: 'GEAR' }).click();
+    await page.waitForTimeout(200);
+    const tab = await page.locator('.sub-tab', { hasText: 'GEAR' }).innerText();
+    assert(/\(0\)/.test(tab), `gear tab should count only real gear, got "${tab}"`);
+    assert(/No Gear Owned/.test(await page.locator('main').innerText()), 'gear tab should explain it is empty, not stay blank');
+    await page.context().close();
+  },
+
   async 'phone-hero-strip'() {
     // The hero's card tags are hidden on phones. A later display rule once brought them back as 1-letter-wide columns.
     const page = await openGame(390, 780);

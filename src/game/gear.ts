@@ -185,3 +185,10 @@ export const GENERAL_DROPS: string[] = [
   'Roughed-up Anime Hair',
   'Long Polka Dot Hair',
 ];
+
+/** Keeps only gear ids that exist, once each. Old saves kept cosmetics here, which left the Gear tab blank. */
+export function sanitizeUnlockedGear(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(GEAR_CATALOG.map((g) => g.id));
+  return [...new Set(raw.filter((id): id is string => typeof id === 'string' && known.has(id)))];
+}

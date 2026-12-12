@@ -1831,7 +1831,7 @@ h1, h2, h3, p {
   /* Rows of choices wrap into a tidy list. Nothing here scrolls sideways. */
   .sub-tabs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
     gap: 6px;
     width: 100%;
   }
@@ -1840,7 +1840,7 @@ h1, h2, h3, p {
     min-width: 0;
     text-align: center;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .preset-row {
