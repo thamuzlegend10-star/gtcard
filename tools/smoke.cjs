@@ -405,13 +405,31 @@ const checks = {
     await page.context().close();
   },
 
+  async 'phone-collapsed-pickers'() {
+    const page = await openGame(360, 780);
+    await gotoTab(page, 'deck');
+    const toggle = page.locator('.picker-toggle').first();
+    const h = async () => page.evaluate(() => document.querySelector('.tab-picker').getBoundingClientRect().height);
+    assert((await h()) < 60, 'collapsed picker should be one row');
+    assert((await page.locator('.picker-list .sub-tab:visible').count()) === 0, 'collapsed picker should hide its options');
+    await toggle.click();
+    assert((await page.locator('.picker-list .sub-tab:visible').count()) === 7, 'open picker should list all 7 deck categories');
+    const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.picker-list')).gridTemplateColumns.trim().split(/\s+/).length);
+    assert(cols === 1, 'open picker should be a single column');
+    await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    assert((await page.locator('.picker-list .sub-tab:visible').count()) === 0, 'picker should close after choosing');
+    assert(/ICE/.test(await page.locator('.picker-value').first().innerText()), 'toggle should show the chosen category');
+    await page.context().close();
+  },
+
   async 'gear-tab-old-save'() {
     // Old saves kept cosmetic ids in unlockedGear. The Gear tab then said (7) and showed a blank panel.
     const page = await openGame(390, 800, { init: seedInit({ unlockedGear: ['kamishimo', 'halo_of_embers', 'blanket_cape'] }) });
     await gotoTab(page, 'deck');
-    await page.locator('.sub-tab', { hasText: 'GEAR' }).click();
+    await page.locator('.picker-toggle').first().click();
+    await page.locator('.picker-list .sub-tab', { hasText: 'GEAR' }).click();
     await page.waitForTimeout(200);
-    const tab = await page.locator('.sub-tab', { hasText: 'GEAR' }).innerText();
+    const tab = await page.locator('.picker-list .sub-tab', { hasText: 'GEAR' }).innerText();
     assert(/\(0\)/.test(tab), `gear tab should count only real gear, got "${tab}"`);
     assert(/No Gear Owned/.test(await page.locator('main').innerText()), 'gear tab should explain it is empty, not stay blank');
     await page.context().close();

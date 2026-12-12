@@ -357,14 +357,7 @@ function renderDeckView(): string {
           </div>
 
           <div class="armory-panel">
-            <div class="sub-tabs">
-              ${subTabs
-                .map(
-                  (t) =>
-                    `<button class="sub-tab ${deckSubTab === t.id ? 'active' : ''}" data-deck-tab="${t.id}">${t.label}</button>`,
-                )
-                .join('')}
-            </div>
+            ${tabPicker('deck', 'CATEGORY', subTabs.map((t) => ({ id: t.id, label: t.label })), deckSubTab, 'data-deck-tab')}
 
             ${
               deckSubTab === 'gear'
@@ -451,18 +444,20 @@ function renderBackpackView(): string {
       <span class="bp-slot-name">${item ? escapeHtml(item.name) : 'Empty'}</span>
     </div>`;
   }).join('');
-  const kindTabs = (['all', ...ITEM_KINDS] as const)
-    .map(
-      (k) =>
-        `<button class="sub-tab ${bpKind === k ? 'active' : ''}" data-bp-kind="${k}">${k === 'all' ? 'ALL' : KIND_LABEL[k]}</button>`,
-    )
-    .join('');
-  const rarityTabs = (['all', ...RARITIES] as const)
-    .map(
-      (r) =>
-        `<button class="sub-tab ${bpRarity === r ? 'active' : ''}" data-bp-rarity="${r}">${r === 'all' ? 'ALL' : RARITY_LABEL[r]}</button>`,
-    )
-    .join('');
+  const kindTabs = tabPicker(
+    'bpKind',
+    'TYPE',
+    (['all', ...ITEM_KINDS] as const).map((k) => ({ id: k, label: k === 'all' ? 'ALL' : KIND_LABEL[k] })),
+    bpKind,
+    'data-bp-kind',
+  );
+  const rarityTabs = tabPicker(
+    'bpRarity',
+    'RARITY',
+    (['all', ...RARITIES] as const).map((r) => ({ id: r, label: r === 'all' ? 'ALL' : RARITY_LABEL[r] })),
+    bpRarity,
+    'data-bp-rarity',
+  );
   const shown = filterItems(ITEM_CATALOG, bpKind, bpRarity);
   const count = (id: string) => progress.backpack[id] ?? 0;
   const sorted = [...shown].sort((a, b) => Number(count(b.id) > 0) - Number(count(a.id) > 0));
@@ -486,8 +481,8 @@ function renderBackpackView(): string {
             : ''
         }
         <div class="bp-filters">
-          <div class="sub-tabs" aria-label="Filter by kind">${kindTabs}</div>
-          <div class="sub-tabs" aria-label="Filter by rarity">${rarityTabs}</div>
+          ${kindTabs}
+          ${rarityTabs}
         </div>
         <div class="bp-grid">${cards}</div>
       </section>
@@ -625,14 +620,7 @@ function renderCodexView(): string {
                 </div>
               </div>`
             : codexSubTab === 'villains'
-              ? `<div class="sub-tabs">
-                  ${(['ALL', 'VILLAIN', 'MASTERMIND', 'SUPERVILLAIN', 'EVENT'] as VillainFilter[])
-                    .map(
-                      (tier) =>
-                        `<button class="sub-tab ${villainFilter === tier ? 'active' : ''}" data-v-filter="${tier}">${tier}</button>`,
-                    )
-                    .join('')}
-                </div>
+              ? `${tabPicker('villain', 'TIER', (['ALL', 'VILLAIN', 'MASTERMIND', 'SUPERVILLAIN', 'EVENT'] as VillainFilter[]).map((t) => ({ id: t, label: t })), villainFilter, 'data-v-filter')}
                 <div class="crime-grid">
                   ${filteredVillains
                     .map(
@@ -874,6 +862,18 @@ function wireEvents(): void {
         bpNotice = '';
         renderApp();
       }
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('.picker-list .sub-tab').forEach((el) => {
+    el.addEventListener('click', () => openPickers.clear());
+  });
+  document.querySelectorAll<HTMLElement>('[data-picker]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const g = el.dataset.picker ?? '';
+      if (openPickers.has(g)) openPickers.delete(g);
+      else openPickers.add(g);
+      renderApp();
     });
   });
 
@@ -1163,6 +1163,29 @@ function wireCardInfoHold(): void {
     el.addEventListener('pointercancel', cancel);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+}
+
+/** Phones: only one row shows the current choice; tapping opens the full list. Desktop: plain pill row. */
+const openPickers = new Set<string>();
+function tabPicker(
+  group: string,
+  title: string,
+  options: { id: string; label: string }[],
+  activeId: string,
+  attr: string,
+): string {
+  const open = openPickers.has(group);
+  const active = options.find((o) => o.id === activeId) ?? options[0];
+  const list = options
+    .map(
+      (o) =>
+        `<button class="sub-tab ${o.id === activeId ? 'active' : ''}" ${attr}="${o.id}" aria-pressed="${o.id === activeId}">${o.label}</button>`,
+    )
+    .join('');
+  return `<div class="tab-picker ${open ? 'open' : ''}">
+    <button class="picker-toggle" data-picker="${group}" aria-expanded="${open}"><span class="picker-title">${title}</span><span class="picker-value">${active.label}</span><span class="picker-chev" aria-hidden="true"></span></button>
+    <div class="sub-tabs picker-list" aria-label="${title}">${list}</div>
+  </div>`;
 }
 
 function renderApp(): void {
