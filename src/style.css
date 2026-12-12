@@ -1828,38 +1828,36 @@ h1, h2, h3, p {
     min-height: 44px;
   }
 
+  /* Rows of choices wrap into a tidy list. Nothing here scrolls sideways. */
   .sub-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
     gap: 6px;
-    padding-bottom: 4px;
-    scrollbar-width: none;
-  }
-
-  .sub-tabs {
-    flex-shrink: 0;
+    width: 100%;
   }
 
   .sub-tab {
-    flex: none;
-    white-space: nowrap;
+    min-width: 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .preset-row {
-    flex-wrap: nowrap !important;
-    display: flex !important;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scrollbar-width: none;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 6px;
   }
 
   .preset-row .btn {
-    flex: none;
-    white-space: nowrap;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .section-bar .action-row .btn {
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-size: 0.9rem;
     padding-left: 6px;
     padding-right: 6px;

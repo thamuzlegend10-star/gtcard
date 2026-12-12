@@ -390,6 +390,21 @@ const checks = {
     await page.context().close();
   },
 
+  async 'phone-no-sideways-rows'() {
+    // Choice rows (presets, element tabs, filters) are lists on phones, not strips you scroll sideways.
+    const page = await openGame(360, 800, { init: seedInit({ backpack: { messy_bedhead: 2 } }) });
+    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+      await gotoTab(page, tab);
+      const rows = await page.evaluate(() =>
+        [...document.querySelectorAll('main *')]
+          .filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1)
+          .map((e) => `${e.className}:${e.scrollWidth}>${e.clientWidth}`),
+      );
+      assert(rows.length === 0, `${tab}: rows still scroll sideways: ${rows.join(', ')}`);
+    }
+    await page.context().close();
+  },
+
   async 'phone-hero-strip'() {
     // The hero's card tags are hidden on phones. A later display rule once brought them back as 1-letter-wide columns.
     const page = await openGame(390, 780);
