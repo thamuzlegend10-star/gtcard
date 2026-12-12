@@ -190,7 +190,7 @@ function renderTaskbar(): string {
     { id: 'deck', label: 'DECK<span class="lbl-long"> & GEAR</span>' },
     { id: 'shop', label: 'SHOP' },
     { id: 'backpack', label: 'BACKPACK' },
-    { id: 'codex', label: 'GUIDE<span class="lbl-long"> & ACHIEVEMENTS</span>' },
+    { id: 'codex', label: 'GUIDE &amp; ACHIEVEMENTS' },
   ];
   return `
     <footer class="gt-taskbar" aria-label="Main bar">

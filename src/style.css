@@ -1790,7 +1790,7 @@ h1, h2, h3, p {
 
   .taskbar-dock {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: 1fr 1fr 1fr 1.1fr 1.4fr;
     gap: 0;
     padding: 0;
     border: none;
@@ -1812,6 +1812,17 @@ h1, h2, h3, p {
   .taskbar-tab.active {
     background: var(--color-accent);
     color: var(--color-on-accent);
+  }
+
+  /* The long Guide & Achievements label wraps onto two lines and gets a wider slot. */
+  .taskbar-tab[data-nav="codex"] {
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.05;
+    font-size: 0.55rem;
+    letter-spacing: -0.01em;
+    padding-left: 2px;
+    padding-right: 2px;
   }
 
   .tab-count {

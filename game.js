@@ -57,7 +57,7 @@
       <div class="taskbar-left">
         <div class="taskbar-dock" role="tablist" aria-label="Main navigation">
           <div class="taskbar-indicator" id="taskbar-indicator"></div>
-          ${[{id:"world",label:`WORLD<span class="tab-count"> (${O.length})</span>`},{id:"deck",label:'DECK<span class="lbl-long"> & GEAR</span>'},{id:"shop",label:"SHOP"},{id:"backpack",label:"BACKPACK"},{id:"codex",label:'GUIDE<span class="lbl-long"> & ACHIEVEMENTS</span>'}].map((r)=>`<button class="taskbar-tab ${z===r.id?"active":""}" role="tab" aria-selected="${z===r.id}" data-nav="${r.id}">${r.label}</button>`).join("")}
+          ${[{id:"world",label:`WORLD<span class="tab-count"> (${O.length})</span>`},{id:"deck",label:'DECK<span class="lbl-long"> & GEAR</span>'},{id:"shop",label:"SHOP"},{id:"backpack",label:"BACKPACK"},{id:"codex",label:"GUIDE &amp; ACHIEVEMENTS"}].map((r)=>`<button class="taskbar-tab ${z===r.id?"active":""}" role="tab" aria-selected="${z===r.id}" data-nav="${r.id}">${r.label}</button>`).join("")}
         </div>
       </div>
       <div class="taskbar-right">
