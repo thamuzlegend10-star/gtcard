@@ -2639,11 +2639,13 @@ body {
   .slot-card.selected .slot-glyph { border-color: var(--color-paper); }
   .slot-card .slot-name {
     font-family: var(--font-display);
-    font-size: 0.72rem;
-    line-height: 1.05;
+    font-size: clamp(0.6rem, 3.2vw, 0.76rem);
+    line-height: 1.1;
     letter-spacing: 0;
     max-width: 100%;
-    overflow-wrap: break-word;
+    hyphens: none;
+    overflow-wrap: normal;
+    word-break: keep-all;
     color: var(--color-ink);
   }
   .slot-card.selected .slot-name,

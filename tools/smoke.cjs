@@ -422,6 +422,27 @@ const checks = {
     await page.context().close();
   },
 
+  async 'ui-state-survives-refresh'() {
+    const page = await openGame(360, 700);
+    await gotoTab(page, 'deck');
+    await page.locator('.slot-card').nth(2).click();
+    await page.locator('.picker-toggle').first().click();
+    await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    // Changing a list keeps the scroll position of the screen you are on
+    await page.evaluate(() => { document.querySelector('.gt-dialog.view-panel').scrollTop = 150; });
+    const before = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
+    await page.locator('.picker-toggle').first().click();
+    await page.locator('.picker-list .sub-tab', { hasText: 'MUSCLE' }).click();
+    const after = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
+    assert(before === 0 || after === before, 'scroll should stay put when changing a list (' + before + ' -> ' + after + ')');
+    await page.reload();
+    await page.waitForTimeout(500);
+    assert(/DECK/.test(await page.locator('.taskbar-tab.active').innerText()), 'refresh should stay on the Deck screen');
+    assert(/MUSCLE/.test(await page.locator('.picker-value').first().innerText()), 'refresh should keep the chosen category');
+    assert((await page.locator('.slot-card.selected .slot-num').innerText()) === '3', 'refresh should keep the selected slot');
+    await page.context().close();
+  },
+
   async 'gear-tab-old-save'() {
     // Old saves kept cosmetic ids in unlockedGear. The Gear tab then said (7) and showed a blank panel.
     const page = await openGame(390, 800, { init: seedInit({ unlockedGear: ['kamishimo', 'halo_of_embers', 'blanket_cape'] }) });

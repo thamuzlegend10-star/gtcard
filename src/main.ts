@@ -65,6 +65,42 @@ let shopSubTab: ShopSubTab = 'items';
 let codexSubTab: CodexSubTab = 'rules';
 let villainFilter: VillainFilter = 'ALL';
 let battle: BattleState | null = null;
+
+// Remember which screen, tab and filter you were on, so a refresh puts you back where you were.
+const UI_KEY = 'gt_crimefighting_ui_v1';
+const VIEWS: GameView[] = ['world', 'deck', 'shop', 'backpack', 'codex'];
+const DECK_TABS: DeckSubTab[] = ['fire', 'ice', 'muscle', 'lightning', 'rare', 'cosmic', 'gear'];
+function pick<T extends string>(list: readonly T[], v: unknown, fallback: T): T {
+  return typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+function saveUiState(): void {
+  try {
+    localStorage.setItem(
+      UI_KEY,
+      JSON.stringify({ currentView, deckSubTab, shopSubTab, codexSubTab, villainFilter, bpKind, bpRarity, selectedDeckSlot }),
+    );
+  } catch {
+    /* storage unavailable: nothing to remember */
+  }
+}
+function restoreUiState(): void {
+  try {
+    const raw = localStorage.getItem(UI_KEY);
+    if (!raw) return;
+    const u = JSON.parse(raw) as Record<string, unknown>;
+    currentView = pick(VIEWS, u.currentView, 'world');
+    deckSubTab = pick(DECK_TABS, u.deckSubTab, 'fire');
+    shopSubTab = pick(['items', 'gear'] as const, u.shopSubTab, 'items');
+    codexSubTab = pick(['rules', 'villains', 'trophies'] as const, u.codexSubTab, 'rules');
+    villainFilter = pick(['ALL', 'VILLAIN', 'MASTERMIND', 'SUPERVILLAIN', 'EVENT'] as const, u.villainFilter, 'ALL') as VillainFilter;
+    bpKind = pick(['all', ...ITEM_KINDS] as const, u.bpKind, 'all') as ItemKind | 'all';
+    bpRarity = pick(['all', ...RARITIES] as const, u.bpRarity, 'all') as Rarity | 'all';
+    const slot = Number(u.selectedDeckSlot);
+    selectedDeckSlot = Number.isInteger(slot) && slot >= 0 && slot < 5 ? slot : 0;
+  } catch {
+    /* ignore a corrupt value */
+  }
+}
 let battleDrawerOpen = false;
 let shopNotice = '';
 let bpKind: ItemKind | 'all' = 'all';
@@ -1173,8 +1209,11 @@ function tabPicker(
   </div>`;
 }
 
+let lastRenderedView: GameView | null = null;
 function renderApp(): void {
   if (!app) return;
+  // Re-rendering rebuilds the page; keep the scroll position when staying on the same screen.
+  const keepY = lastRenderedView === currentView ? (document.querySelector<HTMLElement>('.gt-dialog.view-panel')?.scrollTop ?? 0) : 0;
   if (currentView === 'battle' && battle) {
     app.innerHTML = renderBattleView();
     attachCanvas();
@@ -1198,6 +1237,12 @@ function renderApp(): void {
   syncTaskbarIndicator();
   wireEvents();
   wireDragAndDrop();
+  if (keepY > 0 && currentView !== 'battle') {
+    const panel = document.querySelector<HTMLElement>('.gt-dialog.view-panel');
+    if (panel) panel.scrollTop = keepY;
+  }
+  lastRenderedView = currentView;
+  if (currentView !== 'battle') saveUiState();
 }
 
 function syncTaskbarIndicator(): void {
@@ -1341,5 +1386,6 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });
 }
+restoreUiState();
 renderApp();
 requestAnimationFrame(loop);
