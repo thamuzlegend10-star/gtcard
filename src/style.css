@@ -1885,7 +1885,28 @@ h1, h2, h3, p {
   .picker-list {
     display: none;
     grid-template-columns: 1fr;
+    gap: 0;
     margin-top: 6px;
+    max-height: 15rem;
+    overflow-y: auto;
+    border: var(--border-w) solid var(--color-ink);
+    border-radius: var(--radius);
+    background: var(--color-surface-inset);
+  }
+  .picker-list .sub-tab {
+    min-height: 40px;
+    border: 0;
+    border-bottom: 1px solid var(--color-ink);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 0.85rem;
+  }
+  .picker-list .sub-tab:last-child {
+    border-bottom: 0;
+  }
+  .picker-list .sub-tab.active {
+    background: var(--color-accent);
   }
   .tab-picker.open .picker-list {
     display: grid;
@@ -1902,16 +1923,29 @@ h1, h2, h3, p {
     overflow-wrap: break-word;
   }
 
-  .preset-row {
+  .section-bar .action-row.preset-row {
     display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
 
-  .preset-row .btn {
+  .section-bar .action-row.preset-row .btn {
     min-width: 0;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    padding: 6px 4px;
+  }
+
+  .bp-empty {
+    padding: 10px 12px;
+  }
+  .bp-empty h3 {
+    font-size: 1.05rem;
+  }
+  .bp-empty p {
+    font-size: 0.85rem;
   }
 
   .section-bar .action-row .btn {
