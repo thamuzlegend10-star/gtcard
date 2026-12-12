@@ -223,8 +223,8 @@ function renderWorldView(): string {
     <main class="view-panel view-animate">
       <section class="gt-dialog loadout-strip">
         <div class="loadout-items">
-          <span class="stat-pill">HERO LIFE: ${10 + playerHpBonus}</span>
-          <span class="stat-pill only-mobile" title="${progress.xp} XP">${formatCount(progress.xp)} XP</span>
+          <span class="stat-pill stat-tile tile-life"><span class="stat-label">HERO LIFE</span><span class="stat-value">${10 + playerHpBonus}</span></span>
+          <span class="stat-pill stat-tile tile-xp only-mobile" title="${progress.xp} XP"><span class="stat-label">XP</span><span class="stat-value">${formatCount(progress.xp)}</span></span>
           ${villainDebuff ? `<span class="stat-pill">VILLAIN -2 LIFE</span>` : ''}
           ${equippedDeck
             .map((id) => {

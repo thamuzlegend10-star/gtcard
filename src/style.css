@@ -2452,9 +2452,68 @@ body {
   .gt-header .hud-stats .btn { padding-inline: 8px; }
   .gt-header .stat-pill { padding-inline: 6px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 340px) {
   /* Narrowest phones: the name keeps its full width and the buttons drop to their own row */
   .gt-header { flex-wrap: wrap; }
   .gt-header .hud-stats { flex: 1 1 100%; justify-content: flex-start; }
   .gt-header .brand h1 { font-size: 1rem; }
+}
+
+/* Desktop keeps the one-line "HERO LIFE: 10" chip */
+@media (min-width: 769px) {
+  .stat-tile .stat-label::after { content: ':'; }
+}
+
+/* Phone status area: one tidy header row, then a row of three equal tiles */
+@media (max-width: 768px) {
+  .gt-header { flex-wrap: nowrap; align-items: center; }
+  .gt-header .brand { flex: 1 1 auto; }
+  .gt-header .hud-stats { flex: none; flex-wrap: nowrap; justify-content: flex-end; }
+  .gt-header .stat-gems {
+    background: var(--el-lightning);
+    color: var(--color-ink);
+  }
+  .gt-header .stat-gems::before { display: none; }
+
+  .loadout-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.25fr;
+    align-items: stretch;
+    gap: 8px;
+    padding: 2px 0 10px;
+    border-bottom: 0;
+  }
+  .loadout-items { display: contents; }
+  .loadout-items .stat-tile {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    padding: 6px 8px 5px 14px;
+    border-radius: var(--radius);
+    white-space: nowrap;
+    position: relative;
+  }
+  .stat-tile::before { display: none; }
+  .tile-life { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-fire); }
+  .tile-xp { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-ice); }
+  .stat-tile .stat-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+  }
+  .stat-tile .stat-value {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+  .loadout-items .stat-pill:not(.stat-tile) {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+  .loadout-strip .btn {
+    min-height: 48px;
+    white-space: normal;
+    line-height: 1.05;
+  }
 }
