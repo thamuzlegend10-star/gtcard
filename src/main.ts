@@ -67,6 +67,7 @@ let villainFilter: VillainFilter = 'ALL';
 let battle: BattleState | null = null;
 
 // Remember which screen, tab and filter you were on, so a refresh puts you back where you were.
+// Session storage is cleared when the tab or app is closed, so opening the app fresh starts on World.
 const UI_KEY = 'gt_crimefighting_ui_v1';
 const VIEWS: GameView[] = ['world', 'deck', 'shop', 'backpack', 'codex'];
 const DECK_TABS: DeckSubTab[] = ['fire', 'ice', 'muscle', 'lightning', 'rare', 'cosmic', 'gear'];
@@ -75,7 +76,7 @@ function pick<T extends string>(list: readonly T[], v: unknown, fallback: T): T 
 }
 function saveUiState(): void {
   try {
-    localStorage.setItem(
+    sessionStorage.setItem(
       UI_KEY,
       JSON.stringify({ currentView, deckSubTab, shopSubTab, codexSubTab, villainFilter, bpKind, bpRarity, selectedDeckSlot }),
     );
@@ -85,7 +86,7 @@ function saveUiState(): void {
 }
 function restoreUiState(): void {
   try {
-    const raw = localStorage.getItem(UI_KEY);
+    const raw = sessionStorage.getItem(UI_KEY);
     if (!raw) return;
     const u = JSON.parse(raw) as Record<string, unknown>;
     currentView = pick(VIEWS, u.currentView, 'world');

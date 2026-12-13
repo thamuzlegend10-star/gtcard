@@ -431,10 +431,11 @@ const checks = {
     // Changing a list keeps the scroll position of the screen you are on
     await page.evaluate(() => { document.querySelector('.gt-dialog.view-panel').scrollTop = 150; });
     const before = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
-    await page.locator('.picker-toggle').first().click();
-    await page.locator('.picker-list .sub-tab', { hasText: 'MUSCLE' }).click();
+    // DOM clicks, so the test itself does not scroll the panel
+    await page.locator('.picker-toggle').first().evaluate((e) => e.click());
+    await page.locator('.picker-list .sub-tab', { hasText: 'MUSCLE' }).evaluate((e) => e.click());
     const after = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
-    assert(before === 0 || after === before, 'scroll should stay put when changing a list (' + before + ' -> ' + after + ')');
+    assert(after === before, 'scroll should stay put when changing a list (' + before + ' -> ' + after + ')');
     await page.reload();
     await page.waitForTimeout(500);
     assert(/DECK/.test(await page.locator('.taskbar-tab.active').innerText()), 'refresh should stay on the Deck screen');
