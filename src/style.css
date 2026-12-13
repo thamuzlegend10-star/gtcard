@@ -2651,3 +2651,76 @@ body {
   .slot-card.selected .slot-name,
   .slot-card.selected .slot-num { color: var(--color-paper); opacity: 1; }
 }
+
+/* ── Hand: a five-slot selector plus one large card for the chosen slot ── */
+.hand-focus {
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 4px 4px 0 var(--color-ink);
+  overflow: hidden;
+}
+.hf-band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--el-color, var(--color-ink));
+  color: var(--color-ink);
+  border-bottom: var(--border-w) solid var(--color-ink);
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+.hf-glyph {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+.hf-slot { font-size: 0.8rem; opacity: 0.8; }
+.hf-el { margin-left: auto; font-size: 0.95rem; }
+.hf-name {
+  margin: 10px 12px 2px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.05;
+}
+.hf-info { margin: 0 12px 10px; font-size: 0.95rem; line-height: 1.35; }
+.hf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-top: 2px solid var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.hf-tag { background: var(--color-ink); color: var(--color-paper); padding: 1px 8px; border-radius: 6px; }
+
+@media (max-width: 768px) {
+  .deck-sidebar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .deck-sidebar .hand-focus { grid-column: 1 / -1; }
+  .slot-card { min-height: 64px; padding: 12px 2px 8px; gap: 2px; justify-content: center; }
+  .slot-card .slot-text { display: none; }
+  .slot-glyph { margin-top: 4px; }
+}
+@media (min-width: 769px) {
+  .hand-focus { margin-top: 10px; }
+}
+
+@media (max-width: 768px) {
+  .slot-card .slot-num { position: static; font-size: 0.8rem; line-height: 1; }
+  .slot-card { padding-top: 14px; }
+  .slot-glyph { margin-top: 2px; width: 30px; height: 30px; }
+  .deck-sidebar .hand-focus { margin-top: 6px; }
+}

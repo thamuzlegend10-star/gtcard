@@ -386,6 +386,21 @@ function renderDeckView(): string {
                 `;
               })
               .join('')}
+            ${(() => {
+              const c = getCardById(equippedDeck[selectedDeckSlot]);
+              const meta = ELEMENTS[c.element];
+              const recharge = c.isPassive ? 'PASSIVE' : `RECHARGE: ${c.cooldown} TURN${c.cooldown > 1 ? 'S' : ''}`;
+              return `<div class="hand-focus" style="--el-color:${meta.color}">
+                <div class="hf-band">
+                  <span class="hf-glyph" aria-hidden="true">${elementGlyphSvg(c.element, 26)}</span>
+                  <span class="hf-slot">SLOT ${selectedDeckSlot + 1}</span>
+                  <span class="hf-el">${meta.label}</span>
+                </div>
+                <h3 class="hf-name">${escapeHtml(c.name)}</h3>
+                <p class="hf-info">${escapeHtml(c.info)}</p>
+                <div class="hf-foot"><span class="hf-tag">${c.rarity === 'rare' ? 'RARE · ONE USE' : 'REGULAR'}</span><span>${recharge}</span></div>
+              </div>`;
+            })()}
           </div>
 
           <div class="armory-panel">
