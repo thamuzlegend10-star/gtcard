@@ -921,6 +921,9 @@ function wireEvents(): void {
       if (openPickers.has(g)) openPickers.delete(g);
       else openPickers.add(g);
       renderApp();
+      if (openPickers.has(g)) {
+        document.querySelector<HTMLElement>('.tab-picker.open .picker-list')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     });
   });
 

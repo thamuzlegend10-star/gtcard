@@ -2739,3 +2739,42 @@ body {
 }
 .rerender .sub-tab.active,
 .rerender .taskbar-tab.active { animation: none; }
+
+/* ── Phone picker: the open list is attached to its toggle and slides down ── */
+@media (max-width: 768px) {
+  .tab-picker.open .picker-toggle {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    background: var(--color-surface);
+  }
+  .tab-picker.open .picker-list {
+    margin-top: calc(var(--border-w) * -1);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    box-shadow: 4px 4px 0 var(--color-ink);
+    animation: picker-open 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: top;
+  }
+  .tab-picker.open .picker-chev { animation: picker-chev 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .tab-picker.open .picker-list .sub-tab {
+    animation: picker-item 0.2s ease-out backwards;
+    animation-delay: calc(var(--n, 0) * 22ms + 40ms);
+  }
+  .picker-list .sub-tab:nth-child(2) { --n: 1; }
+  .picker-list .sub-tab:nth-child(3) { --n: 2; }
+  .picker-list .sub-tab:nth-child(4) { --n: 3; }
+  .picker-list .sub-tab:nth-child(5) { --n: 4; }
+  .picker-list .sub-tab:nth-child(6) { --n: 5; }
+  .picker-list .sub-tab:nth-child(7) { --n: 6; }
+}
+@keyframes picker-open {
+  from { clip-path: inset(0 0 100% 0); opacity: 0.6; }
+  to { clip-path: inset(0 0 -8px -8px); opacity: 1; }
+}
+@keyframes picker-chev {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(180deg); }
+}
+@keyframes picker-item {
+  from { opacity: 0; translate: 0 -6px; }
+}
