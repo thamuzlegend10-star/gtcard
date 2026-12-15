@@ -2737,3 +2737,5 @@ body {
   animation: cw-turn 6s ease-in-out infinite;
   animation-delay: calc(var(--i) * 1.5s);
 }
+.rerender .sub-tab.active,
+.rerender .taskbar-tab.active { animation: none; }

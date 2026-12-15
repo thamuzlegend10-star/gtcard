@@ -446,9 +446,14 @@ const checks = {
 
   async 'no-flash-on-button-press'() {
     const page = await openGame(360, 700);
+    const entrances = () => page.evaluate(() => document.getAnimations().filter((a) => /^(view-in|gt-drop|pop|gt-pop)$/.test(a.animationName || '')).length);
+    assert((await entrances()) === 0, 'opening the app should not play entrance animations');
     await gotoTab(page, 'deck');
     await page.waitForTimeout(700);
-    const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && /^(view-in|gt-drop|pop)$/.test(a.animationName || '')).length);
+    await page.reload();
+    await page.waitForTimeout(100);
+    assert((await entrances()) === 0, 'refreshing should not play entrance animations');
+    const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && /^(view-in|gt-drop|pop|gt-pop)$/.test(a.animationName || '')).length);
     await page.locator('.picker-toggle').first().evaluate((e) => e.click());
     await page.waitForTimeout(40);
     assert((await running()) === 0, 'opening a list should not replay the screen entrance');

@@ -1250,8 +1250,8 @@ function renderApp(): void {
     else body = renderCodexView();
 
     app.innerHTML = renderHeader() + body + renderTaskbar();
-    // Entrance animations are for arriving on a screen, not for every button press on it.
-    app.classList.toggle('rerender', lastRenderedView === currentView);
+    // Entrance animations are for moving between screens: not on opening or refreshing the app, not on every button press.
+    app.classList.toggle('rerender', lastRenderedView === null || lastRenderedView === currentView);
   }
   syncTaskbarIndicator();
   wireEvents();
