@@ -417,6 +417,7 @@ const checks = {
     const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.picker-list')).gridTemplateColumns.trim().split(/\s+/).length);
     assert(cols === 1, 'open picker should be a single column');
     await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    await page.waitForTimeout(350);
     assert((await page.locator('.picker-list .sub-tab:visible').count()) === 0, 'picker should close after choosing');
     assert(/ICE/.test(await page.locator('.picker-value').first().innerText()), 'toggle should show the chosen category');
     await page.context().close();
@@ -428,12 +429,14 @@ const checks = {
     await page.locator('.slot-card').nth(2).click();
     await page.locator('.picker-toggle').first().click();
     await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    await page.waitForTimeout(350);
     // Changing a list keeps the scroll position of the screen you are on
     await page.evaluate(() => { document.querySelector('.gt-dialog.view-panel').scrollTop = 150; });
     const before = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
     // DOM clicks, so the test itself does not scroll the panel
     await page.locator('.picker-toggle').first().evaluate((e) => e.click());
     await page.locator('.picker-list .sub-tab', { hasText: 'MUSCLE' }).evaluate((e) => e.click());
+    await page.waitForTimeout(350);
     const after = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
     assert(after === before, 'scroll should stay put when changing a list (' + before + ' -> ' + after + ')');
     await page.reload();
@@ -469,6 +472,7 @@ const checks = {
     await gotoTab(page, 'deck');
     await page.locator('.picker-toggle').first().click();
     await page.locator('.picker-list .sub-tab', { hasText: 'GEAR' }).click();
+    await page.waitForTimeout(350);
     await page.waitForTimeout(200);
     const tab = await page.locator('.picker-list .sub-tab', { hasText: 'GEAR' }).innerText();
     assert(/\(0\)/.test(tab), `gear tab should count only real gear, got "${tab}"`);

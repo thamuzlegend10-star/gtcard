@@ -912,6 +912,24 @@ function wireEvents(): void {
     });
   });
 
+  // Closing: play a short collapse first, then let the real click through.
+  const closeThen = (el: HTMLElement): ((ev: Event) => void) => (ev) => {
+    const picker = el.closest<HTMLElement>('.tab-picker');
+    if (!picker || !picker.classList.contains('open') || el.dataset.closeDone === '1') {
+      delete el.dataset.closeDone;
+      return;
+    }
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    picker.classList.add('closing');
+    window.setTimeout(() => {
+      el.dataset.closeDone = '1';
+      el.click();
+    }, 170);
+  };
+  document.querySelectorAll<HTMLElement>('.picker-list .sub-tab, .picker-toggle').forEach((el) => {
+    el.addEventListener('click', closeThen(el), true);
+  });
   document.querySelectorAll<HTMLElement>('.picker-list .sub-tab').forEach((el) => {
     el.addEventListener('click', () => openPickers.clear());
   });

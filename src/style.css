@@ -2778,3 +2778,19 @@ body {
 @keyframes picker-item {
   from { opacity: 0; translate: 0 -6px; }
 }
+
+@media (max-width: 768px) {
+  .tab-picker.closing .picker-list {
+    animation: picker-close 0.17s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+  .tab-picker.closing .picker-list .sub-tab { animation: none; }
+  .tab-picker.closing .picker-chev { animation: picker-chev-back 0.17s ease-in forwards; }
+}
+@keyframes picker-close {
+  from { clip-path: inset(0 0 -8px -8px); opacity: 1; }
+  to { clip-path: inset(0 0 100% 0); opacity: 0.6; }
+}
+@keyframes picker-chev-back {
+  from { transform: rotate(180deg); }
+  to { transform: rotate(0deg); }
+}
