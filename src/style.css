@@ -2724,3 +2724,16 @@ body {
   .slot-glyph { margin-top: 2px; width: 30px; height: 30px; }
   .deck-sidebar .hand-focus { margin-top: 6px; }
 }
+
+/* Re-rendering the screen you are already on must not replay its entrance. */
+.rerender .view-animate,
+.rerender .crime-card,
+.rerender .armory-card,
+.rerender .shop-item,
+.rerender .modal-card { animation: none; }
+/* Battle hand cards keep their play feedback, but are not re-popped by unrelated renders */
+.rerender .deck-card:not(.just-played) { animation: none; }
+.rerender .cw-node {
+  animation: cw-turn 6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 1.5s);
+}

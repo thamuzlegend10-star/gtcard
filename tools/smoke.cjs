@@ -444,6 +444,20 @@ const checks = {
     await page.context().close();
   },
 
+  async 'no-flash-on-button-press'() {
+    const page = await openGame(360, 700);
+    await gotoTab(page, 'deck');
+    await page.waitForTimeout(700);
+    const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && /^(view-in|gt-drop|pop)$/.test(a.animationName || '')).length);
+    await page.locator('.picker-toggle').first().evaluate((e) => e.click());
+    await page.waitForTimeout(40);
+    assert((await running()) === 0, 'opening a list should not replay the screen entrance');
+    await page.locator('.slot-card').nth(1).evaluate((e) => e.click());
+    await page.waitForTimeout(40);
+    assert((await running()) === 0, 'choosing a slot should not replay the screen entrance');
+    await page.context().close();
+  },
+
   async 'gear-tab-old-save'() {
     // Old saves kept cosmetic ids in unlockedGear. The Gear tab then said (7) and showed a blank panel.
     const page = await openGame(390, 800, { init: seedInit({ unlockedGear: ['kamishimo', 'halo_of_embers', 'blanket_cape'] }) });

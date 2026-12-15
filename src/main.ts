@@ -1232,6 +1232,7 @@ function renderApp(): void {
   const keepY = lastRenderedView === currentView ? (document.querySelector<HTMLElement>('.gt-dialog.view-panel')?.scrollTop ?? 0) : 0;
   if (currentView === 'battle' && battle) {
     app.innerHTML = renderBattleView();
+    app.classList.remove('rerender');
     attachCanvas();
   } else {
     if (resizeObserver) {
@@ -1249,6 +1250,8 @@ function renderApp(): void {
     else body = renderCodexView();
 
     app.innerHTML = renderHeader() + body + renderTaskbar();
+    // Entrance animations are for arriving on a screen, not for every button press on it.
+    app.classList.toggle('rerender', lastRenderedView === currentView);
   }
   syncTaskbarIndicator();
   wireEvents();
