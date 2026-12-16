@@ -44,6 +44,8 @@ import {
   type VillainTier,
 } from './game/villains';
 import { renderBattleCanvas } from './render/canvasRenderer';
+import { confettiDone, createConfetti, drawConfetti, stepConfetti } from './render/confetti';
+import type { Confetti } from './render/confetti';
 import { elementGlyphSvg, tierCrestSvg } from './render/vectorEmblems';
 import { attachPointerDrag } from './ui/dragDrop';
 
@@ -827,6 +829,7 @@ function renderSummaryModal(): string {
         ? 'RAN AWAY'
         : 'DEFEATED!';
   return `
+    ${s.outcome === 'victory' ? '<canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>' : ''}
     <div class="modal-backdrop">
       <div class="gt-dialog modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-summary-title">
         <h2 id="modal-summary-title">${title}</h2>
@@ -1248,16 +1251,49 @@ function tabPicker(
   </div>`;
 }
 
+const VIEW_ORDER: GameView[] = ['world', 'deck', 'shop', 'backpack', 'codex'];
+let confetti: Confetti | null = null;
+const confettiShown = new WeakSet<object>();
+
+function motionAllowed(): boolean {
+  return typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Entering a fight: two diagonal slabs slam in with the names, a VS burst pops, then everything wipes off. */
+function showVsBanner(b: BattleState): void {
+  document.querySelector('.vs-banner')?.remove();
+  const el = document.createElement('div');
+  el.className = 'vs-banner';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `
+    <div class="vs-slab vs-left"><span class="vs-name">HERO</span></div>
+    <div class="vs-slab vs-right"><span class="vs-name">${escapeHtml(b.villainName.toUpperCase())}</span><span class="vs-tier">${escapeHtml(b.villainTier)}</span></div>
+    <div class="vs-burst"><span>VS</span></div>`;
+  document.body.appendChild(el);
+  window.setTimeout(() => el.remove(), 1250);
+}
+
 let lastRenderedView: GameView | null = null;
 function renderApp(): void {
   if (!app) return;
   // Re-rendering rebuilds the page; keep the scroll position when staying on the same screen.
   const keepY = lastRenderedView === currentView ? (document.querySelector<HTMLElement>('.gt-dialog.view-panel')?.scrollTop ?? 0) : 0;
+  const enteringBattle = currentView === 'battle' && lastRenderedView !== null && lastRenderedView !== 'battle';
   if (currentView === 'battle' && battle) {
     app.innerHTML = renderBattleView();
     app.classList.remove('rerender');
     attachCanvas();
+    if (enteringBattle && motionAllowed()) showVsBanner(battle);
+    if (battle.summary && battle.summary.outcome === 'victory' && !confettiShown.has(battle.summary)) {
+      confettiShown.add(battle.summary);
+      if (motionAllowed()) confetti = createConfetti(window.innerWidth, window.innerHeight);
+    }
   } else {
+    confetti = null;
+    // Screens slide in from the side you are moving toward: later tabs from the right, earlier ones from the left.
+    const from = lastRenderedView ? VIEW_ORDER.indexOf(lastRenderedView) : -1;
+    const to = VIEW_ORDER.indexOf(currentView);
+    app.style.setProperty('--view-dir', String(from >= 0 && to >= 0 && to < from ? -1 : 1));
     if (resizeObserver) {
       resizeObserver.disconnect();
       resizeObserver = null;
@@ -1411,6 +1447,26 @@ function loop(ts: number): void {
     fpsLastSample = ts;
     const badge = document.querySelector<HTMLElement>('#fps-badge');
     if (badge) badge.textContent = `${currentFps} FPS`;
+  }
+
+  if (confetti) {
+    stepConfetti(confetti, dt);
+    const cv = document.querySelector<HTMLCanvasElement>('#confetti-canvas');
+    if (cv) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (cv.width !== Math.floor(w * dpr) || cv.height !== Math.floor(h * dpr)) {
+        cv.width = Math.floor(w * dpr);
+        cv.height = Math.floor(h * dpr);
+      }
+      const cctx = cv.getContext('2d');
+      if (cctx) {
+        cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawConfetti(cctx, confetti, w, h);
+      }
+    }
+    if (confettiDone(confetti)) confetti = null;
   }
 
   if (currentView === 'battle' && battle && canvasCtx) {

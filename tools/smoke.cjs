@@ -530,6 +530,41 @@ const checks = {
     await page.context().close();
   },
 
+  async 'fight-intro-banner'() {
+    // Starting a fight plays a short VS banner. It never blocks taps, goes away by itself, and reduced motion skips it.
+    const page = await openGame(390, 780, { init: seedInit({}) });
+    await page.locator('[data-fight]').first().evaluate((e) => e.click());
+    await page.waitForSelector('canvas');
+    await page.waitForTimeout(250);
+    assert((await page.locator('.vs-banner').count()) === 1, 'fight intro banner should show when a fight starts');
+    const text = await page.locator('.vs-banner').innerText();
+    assert(/HERO/.test(text) && /VS/.test(text), `banner should name both sides, got "${text}"`);
+    const blocks = await page.evaluate(() => getComputedStyle(document.querySelector('.vs-banner')).pointerEvents);
+    assert(blocks === 'none', 'banner must not catch taps');
+    await page.waitForTimeout(1500);
+    assert((await page.locator('.vs-banner').count()) === 0, 'banner should remove itself');
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+
+    const calm = await openGame(390, 780, { init: seedInit({}), reducedMotion: true });
+    await calm.locator('[data-fight]').first().evaluate((e) => e.click());
+    await calm.waitForSelector('canvas');
+    await calm.waitForTimeout(250);
+    assert((await calm.locator('.vs-banner').count()) === 0, 'reduced motion should skip the fight banner');
+    await calm.context().close();
+  },
+
+  async 'screens-slide-toward-the-tab'() {
+    const page = await openGame(390, 780, { init: seedInit({}) });
+    const dir = () => page.evaluate(() => getComputedStyle(document.querySelector('#app')).getPropertyValue('--view-dir').trim());
+    await gotoTab(page, 'shop');
+    assert((await dir()) === '1', `moving to a later tab should slide in from the right, got "${await dir()}"`);
+    await gotoTab(page, 'deck');
+    assert((await dir()) === '-1', `moving to an earlier tab should slide in from the left, got "${await dir()}"`);
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
+  },
+
   async 'hero-look'() {
     const plain = await openGame(1280, 800, { init: seedInit({}) });
     await startBattle(plain);

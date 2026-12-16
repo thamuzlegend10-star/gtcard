@@ -3007,3 +3007,121 @@ body {
   outline: 3px solid var(--color-ink);
   outline-offset: 3px;
 }
+
+/* ===== Screen changes: direction-aware slide, spring modals, fight intro, victory confetti =====
+   All of this runs when you move to another screen or a fight starts. Re-renders on the same
+   screen stay still (.rerender), and the reduced-motion rule above turns every animation off. */
+
+@keyframes view-slide {
+  from {
+    opacity: 0;
+    translate: calc(var(--view-dir, 1) * 26px) 0;
+  }
+}
+
+.view-animate {
+  animation: view-slide 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* A spring: it overshoots a little and settles */
+@keyframes modal-spring {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.92;
+  }
+}
+
+.modal-card {
+  animation: modal-spring 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* Fight intro */
+.vs-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  pointer-events: none;
+  animation: vs-out 1.2s linear forwards;
+}
+
+.vs-slab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 6vw;
+  font-family: var(--font-comic);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The hero sits in the upper left, the villain in the lower right, so the VS burst never covers a name. */
+.vs-left {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%);
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding-top: 16vh;
+  animation: vs-in-left 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards, vs-away-left 0.3s 0.85s ease-in forwards;
+}
+
+.vs-right {
+  background: var(--color-accent);
+  color: var(--color-ink);
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+  justify-content: flex-end;
+  align-items: flex-end;
+  text-align: right;
+  padding-bottom: 16vh;
+  animation: vs-in-right 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards, vs-away-right 0.3s 0.85s ease-in forwards;
+}
+
+.vs-name {
+  font-size: clamp(1.9rem, 8vw, 4.8rem);
+  line-height: 0.95;
+  max-width: 52vw;
+  overflow-wrap: break-word;
+}
+
+.vs-tier {
+  font-size: clamp(0.9rem, 3vw, 1.7rem);
+  letter-spacing: 0.12em;
+}
+
+.vs-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(120px, 26vw, 230px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+  background: var(--color-gold-light);
+  color: var(--color-ink);
+  font-family: var(--font-comic);
+  font-size: clamp(3rem, 11vw, 6rem);
+  clip-path: polygon(50% 0, 60% 15%, 78% 7%, 78% 26%, 97% 28%, 87% 45%, 100% 58%, 82% 65%, 86% 85%, 67% 82%, 58% 100%, 46% 84%, 28% 96%, 26% 77%, 6% 76%, 15% 58%, 0 42%, 19% 34%, 14% 14%, 35% 20%);
+  animation: vs-burst 0.42s 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) backwards, vs-burst-out 0.25s 0.9s ease-in forwards;
+}
+
+@keyframes vs-in-left { from { translate: -110% 0; } }
+@keyframes vs-in-right { from { translate: 110% 0; } }
+@keyframes vs-away-left { to { translate: -110% 0; } }
+@keyframes vs-away-right { to { translate: 110% 0; } }
+@keyframes vs-burst { from { scale: 0; rotate: -25deg; } }
+@keyframes vs-burst-out { to { scale: 0; opacity: 0; } }
+@keyframes vs-out { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
