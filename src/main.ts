@@ -376,7 +376,7 @@ function renderDeckView(): string {
                 const c = getCardById(cardId);
                 const meta = ELEMENTS[c.element];
                 return `
-                  <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}" style="--el-color:${meta.color}">
+                  <button class="slot-card ${selectedDeckSlot === idx ? 'selected' : ''}" data-rarity="${c.rarity}" aria-pressed="${selectedDeckSlot === idx}" data-slot="${idx}" style="--el-color:${meta.color}">
                     <span class="slot-num">${idx + 1}</span>
                     <span class="slot-glyph" aria-hidden="true">${elementGlyphSvg(c.element, 16)}</span>
                     <div class="slot-text">
@@ -391,7 +391,7 @@ function renderDeckView(): string {
               const c = getCardById(equippedDeck[selectedDeckSlot]);
               const meta = ELEMENTS[c.element];
               const recharge = c.isPassive ? 'PASSIVE' : `RECHARGE: ${c.cooldown} TURN${c.cooldown > 1 ? 'S' : ''}`;
-              return `<div class="hand-focus" style="--el-color:${meta.color}">
+              return `<div class="hand-focus" data-rarity="${c.rarity}" style="--el-color:${meta.color}">
                 <div class="hf-band">
                   <span class="hf-glyph" aria-hidden="true">${elementGlyphSvg(c.element, 26)}</span>
                   <span class="hf-slot">SLOT ${selectedDeckSlot + 1}</span>
@@ -399,7 +399,7 @@ function renderDeckView(): string {
                 </div>
                 <h3 class="hf-name">${escapeHtml(c.name)}</h3>
                 <p class="hf-info">${escapeHtml(c.info)}</p>
-                <div class="hf-foot"><span class="hf-tag">${c.rarity === 'rare' ? 'RARE · ONE USE' : 'REGULAR'}</span><span>${recharge}</span></div>
+                <div class="hf-foot"><span class="hf-tag">${c.rarity === 'rare' ? 'RARE · ONE USE' : c.rarity === 'cosmic' ? 'COSMIC' : 'REGULAR'}</span><span>${recharge}</span></div>
               </div>`;
             })()}
           </div>
@@ -449,7 +449,7 @@ function renderDeckView(): string {
                         const canSelect = unlocked && !inOtherSlot;
                         return `
                           <button style="--el-color:${meta.color}" class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
-                            data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
+                            data-rarity="${card.rarity}" data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
                             <div class="armory-top">
                               <span class="el-dot" style="--el-color:${meta.color}">${elementGlyphSvg(card.element, 18)}</span>
                               <span class="armory-name">${escapeHtml(card.name)}</span>
@@ -769,7 +769,7 @@ function renderBattleView(): string {
               const check = isSlotPlayable(battle!.player, battle!.villain, idx);
               return `
                 <button class="deck-card ${check.playable ? '' : 'disabled'}${battle!.lastTurn?.heroSlot === idx ? ' just-played' : ''}"
-                  style="--el-color:${meta.color}"
+                  style="--el-color:${meta.color}" data-rarity="${card.rarity}"
                   data-info="${escapeHtml(`${card.name}: ${card.info}`)}"
                   data-play-slot="${idx}"
                   ${check.playable && battle!.phase === 'fighting' ? '' : 'disabled'}>

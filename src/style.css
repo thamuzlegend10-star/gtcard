@@ -2859,3 +2859,151 @@ body {
 .crime-card-head .crime-card-title { flex: 1; min-width: 0; }
 .tier-crest { flex: none; display: inline-flex; filter: drop-shadow(2px 2px 0 var(--color-ink)); }
 .tier-crest-svg { display: block; }
+
+/* ===== Card frames by rarity and element =====
+   Static on purpose: nothing here animates, so opening a screen or pressing a button never replays it.
+   Regular: ink frame with an element stripe. Rare: a gold inner frame, corner studs and a foil sheen.
+   Cosmic: midnight blue with a gold frame, a star speckle and a gold and cyan foil band. No purple. */
+
+.deck-card {
+  box-shadow: inset 0 7px 0 var(--el-color, var(--color-ink)), var(--shadow-hard);
+}
+
+.deck-card.disabled {
+  box-shadow: inset 0 7px 0 var(--color-text-muted), 2px 2px 0 var(--color-ink);
+}
+
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare'],
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='cosmic'] {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The gold inner frame */
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare']::after,
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='cosmic']::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border: 2px solid var(--color-gold);
+  border-radius: calc(var(--radius) - 5px);
+  pointer-events: none;
+}
+
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='cosmic']::after {
+  border-color: var(--color-gold-light);
+}
+
+/* Corner studs */
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare']::before,
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='cosmic']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 9px 9px, var(--color-gold-light) 0 2px, var(--color-ink) 2px 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 9px) 9px, var(--color-gold-light) 0 2px, var(--color-ink) 2px 3.5px, transparent 4px),
+    radial-gradient(circle at 9px calc(100% - 9px), var(--color-gold-light) 0 2px, var(--color-ink) 2px 3.5px, transparent 4px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), var(--color-gold-light) 0 2px, var(--color-ink) 2px 3.5px, transparent 4px);
+}
+
+/* Rare: a diagonal gold sheen over the paper */
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare'] {
+  background-image: linear-gradient(115deg, transparent 34%, var(--color-gold-glint) 48%, transparent 62%);
+}
+
+/* Cosmic: midnight card, star speckle, gold and cyan foil band */
+:is(.deck-card:not(.disabled), .armory-card:not(.locked):not(.in-deck), .slot-card:not(.selected), .hand-focus)[data-rarity='cosmic'] {
+  background-color: var(--color-midnight);
+  background-image:
+    linear-gradient(115deg, transparent 28%, var(--color-gold-glint) 40%, var(--color-cyan-glint) 52%, transparent 64%),
+    radial-gradient(circle at 18% 30%, var(--color-cyan-light) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 74% 20%, var(--color-gold-light) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 46% 76%, var(--color-paper) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 88% 64%, var(--color-cyan-light) 0 1.2px, transparent 1.8px);
+  color: var(--color-paper);
+}
+
+.deck-card[data-rarity='cosmic']:not(.disabled) .card-name,
+.armory-card[data-rarity='cosmic']:not(.locked):not(.in-deck) .armory-desc,
+.slot-card[data-rarity='cosmic']:not(.selected) .slot-name,
+.hand-focus[data-rarity='cosmic'] .hf-name,
+.hand-focus[data-rarity='cosmic'] .hf-info {
+  color: var(--color-paper);
+}
+
+.deck-card[data-rarity='cosmic']:not(.disabled) .card-top,
+.deck-card[data-rarity='cosmic']:not(.disabled) .card-desc,
+.slot-card[data-rarity='cosmic']:not(.selected) .slot-meta,
+.hand-focus[data-rarity='cosmic'] .hf-foot {
+  color: var(--color-cyan-light);
+}
+
+.deck-card[data-rarity='cosmic']:not(.disabled) .card-status.ready {
+  color: var(--color-gold-light);
+}
+
+.armory-card[data-rarity='cosmic']:not(.locked):not(.in-deck) .armory-meta {
+  color: var(--color-cyan-light);
+  border-top-color: var(--color-gold-light);
+}
+
+/* Rarity pills */
+.armory-card[data-rarity='rare'] .rarity-pill,
+.deck-card[data-rarity='rare'] .card-desc,
+.hand-focus[data-rarity='rare'] .hf-tag {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.armory-card[data-rarity='cosmic'] .rarity-pill,
+.deck-card[data-rarity='cosmic'] .card-desc,
+.hand-focus[data-rarity='cosmic'] .hf-tag {
+  background: var(--color-gold-light);
+  color: var(--color-ink);
+}
+
+.deck-card[data-rarity='rare'] .card-desc,
+.deck-card[data-rarity='cosmic'] .card-desc {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border: 2px solid var(--color-ink);
+  border-radius: 4px;
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+/* Cooldown: a hatched face and a tag that names the wait. Cards keep their frame while they recharge. */
+.deck-card.disabled {
+  background-image: repeating-linear-gradient(-45deg, var(--color-hatch) 0 6px, transparent 6px 14px);
+}
+
+.deck-card.disabled[data-rarity='cosmic'] {
+  background-color: var(--color-midnight-deep);
+  color: var(--color-paper);
+  filter: saturate(0.55);
+}
+
+.deck-card.disabled[data-rarity='cosmic'] .card-name {
+  color: var(--color-paper);
+}
+
+.deck-card.disabled .card-status:not(.ready) {
+  justify-self: start;
+  padding: 1px 7px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border-radius: 4px;
+}
+
+/* Keep the keyboard focus ring: the frame rules above must not hide it */
+.deck-card[data-rarity]:focus-visible,
+.armory-card[data-rarity]:focus-visible,
+.slot-card[data-rarity]:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}

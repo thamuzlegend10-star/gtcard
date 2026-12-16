@@ -62,6 +62,7 @@ describe('color rules', () => {
       ['color-on-accent', 'color-accent'], ['color-paper', 'color-ink'], ['color-danger', 'color-surface'],
       ['color-success', 'color-surface'], ['color-ink', 'color-success-fill'],
       ['color-ink', 'el-fire'], ['color-ink', 'el-muscle'], ['color-ink', 'el-lightning'], ['color-ink', 'el-ice'], ['color-ink', 'el-cosmic'],
+      ['color-paper', 'color-midnight'], ['color-gold-light', 'color-midnight'], ['color-cyan-light', 'color-midnight'], ['color-paper', 'color-midnight-deep'], ['color-ink', 'color-gold-light'], ['color-ink', 'color-gold'],
       ['color-ink', 'rarity-common'], ['color-ink', 'rarity-uncommon'], ['color-ink', 'rarity-rare'], ['color-ink', 'rarity-epic'], ['color-ink', 'rarity-legendary'],
     ];
     const fails = pairs.filter(([fg, bg]) => contrast(resolve(fg), resolve(bg)) < 4.5).map(([a, b]) => `${a} on ${b}: ${contrast(resolve(a), resolve(b)).toFixed(2)}`);

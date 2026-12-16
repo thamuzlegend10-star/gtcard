@@ -36,6 +36,16 @@
   --el-ice: #1098ad;
   --el-cosmic: #6b8bef;
 
+  /* Card frames: rare is gold, cosmic is midnight blue with gold and cyan foil. No purple. */
+  --color-gold: #e0a800;
+  --color-gold-light: #ffd43b;
+  --color-midnight: #14234f;
+  --color-midnight-deep: #0b1533;
+  --color-cyan-light: #7ce8ff;
+  --color-gold-glint: rgba(255, 212, 59, 0.34);
+  --color-cyan-glint: rgba(124, 232, 255, 0.26);
+  --color-hatch: rgba(22, 18, 15, 0.14);
+
   /* Type */
   --font-display: 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif;
   --font-body: 'Rubik', 'Nunito', 'Poppins', system-ui, sans-serif;

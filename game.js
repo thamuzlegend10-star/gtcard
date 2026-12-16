@@ -130,7 +130,7 @@
         <div class="deck-layout">
           <div class="deck-sidebar">
             ${N.map((a,t)=>{let n=_(a),i=E[n.element];return`
-                  <button class="slot-card ${J===t?"selected":""}" aria-pressed="${J===t}" data-slot="${t}" style="--el-color:${i.color}">
+                  <button class="slot-card ${J===t?"selected":""}" data-rarity="${n.rarity}" aria-pressed="${J===t}" data-slot="${t}" style="--el-color:${i.color}">
                     <span class="slot-num">${t+1}</span>
                     <span class="slot-glyph" aria-hidden="true">${ee(n.element,16)}</span>
                     <div class="slot-text">
@@ -139,7 +139,7 @@
                     </div>
                   </button>
                 `}).join("")}
-            ${(()=>{let a=_(N[J]),t=E[a.element],n=a.isPassive?"PASSIVE":`RECHARGE: ${a.cooldown} TURN${a.cooldown>1?"S":""}`;return`<div class="hand-focus" style="--el-color:${t.color}">
+            ${(()=>{let a=_(N[J]),t=E[a.element],n=a.isPassive?"PASSIVE":`RECHARGE: ${a.cooldown} TURN${a.cooldown>1?"S":""}`;return`<div class="hand-focus" data-rarity="${a.rarity}" style="--el-color:${t.color}">
                 <div class="hf-band">
                   <span class="hf-glyph" aria-hidden="true">${ee(a.element,26)}</span>
                   <span class="hf-slot">SLOT ${J+1}</span>
@@ -147,7 +147,7 @@
                 </div>
                 <h3 class="hf-name">${w(a.name)}</h3>
                 <p class="hf-info">${w(a.info)}</p>
-                <div class="hf-foot"><span class="hf-tag">${a.rarity==="rare"?"RARE · ONE USE":"REGULAR"}</span><span>${n}</span></div>
+                <div class="hf-foot"><span class="hf-tag">${a.rarity==="rare"?"RARE · ONE USE":a.rarity==="cosmic"?"COSMIC":"REGULAR"}</span><span>${n}</span></div>
               </div>`})()}
           </div>
 
@@ -172,7 +172,7 @@
                     </div>`:`<div class="armory-grid">
                     ${r.map((a)=>{let t=sn(a),n=$e(p,a.id),i=E[a.element],o=N.includes(a.id),d=o&&N[J]!==a.id,l=t&&!d;return`
                           <button style="--el-color:${i.color}" class="armory-card ${l?"":"locked"} ${o?"in-deck":""}"
-                            data-armory-card="${a.id}" ${l?"":"disabled"}>
+                            data-rarity="${a.rarity}" data-armory-card="${a.id}" ${l?"":"disabled"}>
                             <div class="armory-top">
                               <span class="el-dot" style="--el-color:${i.color}">${ee(a.element,18)}</span>
                               <span class="armory-name">${w(a.name)}</span>
@@ -381,7 +381,7 @@
         <div class="battle-hand-grid">
           ${v.player.hand.map((a,t)=>{let n=_(a),i=E[n.element],o=Ue(v.player,v.villain,t);return`
                 <button class="deck-card ${o.playable?"":"disabled"}${v.lastTurn?.heroSlot===t?" just-played":""}"
-                  style="--el-color:${i.color}"
+                  style="--el-color:${i.color}" data-rarity="${n.rarity}"
                   data-info="${w(`${n.name}: ${n.info}`)}"
                   data-play-slot="${t}"
                   ${o.playable&&v.phase==="fighting"?"":"disabled"}>
