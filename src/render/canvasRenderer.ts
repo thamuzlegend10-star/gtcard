@@ -15,7 +15,9 @@ export const VIRTUAL_W = 1100;
 export const VIRTUAL_H = 340;
 
 const FONT_DISPLAY = '"Lilita One", "Archivo Black", Impact, sans-serif';
-const FONT_BODY = '"Nunito", "Poppins", system-ui, sans-serif';
+const FONT_BODY = '"Rubik", "Nunito", "Poppins", system-ui, sans-serif';
+const FONT_COMIC = '"Bangers", "Lilita One", "Archivo Black", Impact, sans-serif';
+const FONT_STAT = '"Space Grotesk", "Rubik", system-ui, sans-serif';
 
 /** The game sets flash timers to this many seconds when a hit lands. */
 const HIT_FLASH_SECONDS = 0.25;
@@ -176,19 +178,24 @@ function drawUniqueHealthBar(
 
   // Shrink the label until it clears the HP readout on the other side of the bar.
   const hpText = `${hp}/${maxHp}`;
-  let labelSize = 17;
-  ctx.font = `${labelSize}px ${FONT_DISPLAY}`;
+  ctx.font = `bold 16px ${FONT_STAT}`;
   const hpWidth = ctx.measureText(hpText).width;
   const labelRoom = w + skew - hpWidth - 14;
+  let labelSize = 20;
+  ctx.font = `${labelSize}px ${FONT_COMIC}`;
   while (labelSize > 10 && ctx.measureText(label).width > labelRoom) {
     labelSize -= 1;
-    ctx.font = `${labelSize}px ${FONT_DISPLAY}`;
+    ctx.font = `${labelSize}px ${FONT_COMIC}`;
+  }
+  // Still too wide (a wide fallback font): cut the name rather than run into the HP readout.
+  while (label.length > 3 && ctx.measureText(label).width > labelRoom) {
+    label = label.slice(0, -2).trimEnd() + '…';
   }
   ctx.textAlign = alignRight ? 'right' : 'left';
   const labelX = alignRight ? x + w + skew : x + skew;
   outlinedText(ctx, label, labelX, y - 7, COMIC.ink, COMIC.paper, 4);
 
-  ctx.font = `17px ${FONT_DISPLAY}`;
+  ctx.font = `bold 16px ${FONT_STAT}`;
 
   ctx.textAlign = alignRight ? 'left' : 'right';
   const hpX = alignRight ? x + 2 : x + w + skew - 2;
@@ -284,7 +291,7 @@ function drawBurstWord(
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = `bold 40px ${FONT_DISPLAY}`;
+  ctx.font = `46px ${FONT_COMIC}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   outlinedText(ctx, word, 0, 2, COMIC.surface, COMIC.ink, 7);
@@ -308,7 +315,9 @@ export function renderBattleCanvas(
   }
 
   const L = getBattleLayout(viewW, viewH);
-  drawCleanArenaBackdrop(ctx, viewW, viewH, L.floorRatio);
+  const motionOk = typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const arenaTime = motionOk ? performance.now() / 1000 : 0;
+  drawCleanArenaBackdrop(ctx, viewW, viewH, L.floorRatio, arenaTime, state.villainAccent ?? COMIC.accent);
   ctx.translate(L.offsetX, L.offsetY);
   ctx.scale(L.scale, L.scale);
 
@@ -316,7 +325,7 @@ export function renderBattleCanvas(
 
   // Turn indicator
   ctx.textAlign = 'center';
-  ctx.font = `28px ${FONT_DISPLAY}`;
+  ctx.font = `32px ${FONT_COMIC}`;
   outlinedText(ctx, `TURN ${state.turn}`, L.compact ? heroX : L.centerX, L.turnY, COMIC.ink, COMIC.paper, 5);
 
   if (!L.compact) {
@@ -370,7 +379,7 @@ export function renderBattleCanvas(
 
   // Villain tier badge
   if (!L.compact) {
-    ctx.font = `17px ${FONT_DISPLAY}`;
+    ctx.font = `19px ${FONT_COMIC}`;
     ctx.textAlign = 'center';
     outlinedText(ctx, state.villainTier, villainX, 17, COMIC.ink, COMIC.paper, 4);
   }
@@ -479,7 +488,7 @@ export function renderBattleCanvas(
   for (const ft of state.floatingTexts) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, ft.alpha);
-    ctx.font = `28px ${FONT_DISPLAY}`;
+    ctx.font = `32px ${FONT_COMIC}`;
     ctx.textAlign = 'center';
     const fx = L.compact ? (ft.x > VIRTUAL_W / 2 ? villainX + (ft.x - 850) : heroX + (ft.x - 250)) : ft.x;
     const fy = L.compact ? heroY + (ft.y - 175) : ft.y;
@@ -491,7 +500,7 @@ export function renderBattleCanvas(
   if (state.calloutTimer > 0 && state.callout) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.calloutTimer * 1.4);
-    ctx.font = `${L.calloutSize}px ${FONT_DISPLAY}`;
+    ctx.font = `${Math.round(L.calloutSize * 1.15)}px ${FONT_COMIC}`;
     ctx.textAlign = 'center';
     outlinedText(ctx, state.callout, L.centerX, L.calloutY, state.calloutColor, COMIC.ink, L.compact ? 6 : 8);
     ctx.restore();

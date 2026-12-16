@@ -38,4 +38,4 @@ npm test           # unit tests (Bun)
 
 When the game is served over http(s) (for example on GitHub Pages) it registers `sw.js`, which keeps the game files and the Google Fonts in the browser cache. After one visit it starts without a network, and browsers can offer "Install" or "Add to Home Screen" using `manifest.webmanifest`. Opening `index.html` straight from disk still works and skips the service worker.
 
-The fonts themselves are still loaded from Google Fonts on the first visit. To bundle them, download Lilita One and Nunito as `.woff2`, put them in `fonts/`, and add `@font-face` rules to `src/style.css`.
+The fonts themselves are still loaded from Google Fonts on the first visit. To bundle them, download Bangers, Lilita One, Rubik, Space Grotesk and Nunito as `.woff2`, put them in `fonts/`, and add `@font-face` rules to `src/style.css`.

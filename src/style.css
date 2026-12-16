@@ -2794,3 +2794,68 @@ body {
   from { transform: rotate(180deg); }
   to { transform: rotate(0deg); }
 }
+
+/* ───────── Comic surface pass: type, halftone, speed lines, tier crests ───────── */
+
+/* Bangers for names and banners; Space Grotesk for numbers; Rubik is the body face. */
+.crime-card-title,
+.modal-card h2,
+.hf-name,
+.recap-vs {
+  font-family: var(--font-comic);
+  letter-spacing: 0.03em;
+}
+.crime-card-title { font-size: 2rem; line-height: 1; }
+.tier-pill { font-family: var(--font-comic); font-size: 1.05rem; letter-spacing: 0.05em; }
+.modal-card h2 { font-size: 2.1rem; line-height: 1; }
+.hf-name { font-size: 1.8rem; letter-spacing: 0.04em; }
+
+.stat-pill,
+.stat-value,
+.tab-count,
+.picker-value,
+.hf-foot,
+.hf-slot {
+  font-family: var(--font-stat);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Ben-Day dots on every major surface, kept under the content */
+.gt-dialog.modal-card,
+.hand-focus,
+.armory-card,
+.shop-item {
+  background-image: var(--halftone);
+  background-size: var(--halftone-size);
+}
+
+/* Diagonal speed lines behind headline bands */
+.modal-card h2,
+.hf-band {
+  position: relative;
+  isolation: isolate;
+}
+.modal-card h2::before,
+.hf-band::before {
+  content: '';
+  position: absolute;
+  inset: -6px -12px;
+  z-index: -1;
+  background: repeating-linear-gradient(
+    -62deg,
+    transparent 0 9px,
+    color-mix(in srgb, var(--color-ink) 9%, transparent) 9px 11px
+  );
+  pointer-events: none;
+}
+
+/* Villain tier crests */
+.crime-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.crime-card-head .crime-card-title { flex: 1; min-width: 0; }
+.tier-crest { flex: none; display: inline-flex; filter: drop-shadow(2px 2px 0 var(--color-ink)); }
+.tier-crest-svg { display: block; }

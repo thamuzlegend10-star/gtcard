@@ -44,7 +44,7 @@ import {
   type VillainTier,
 } from './game/villains';
 import { renderBattleCanvas } from './render/canvasRenderer';
-import { elementGlyphSvg } from './render/vectorEmblems';
+import { elementGlyphSvg, tierCrestSvg } from './render/vectorEmblems';
 import { attachPointerDrag } from './ui/dragDrop';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -315,6 +315,7 @@ function renderWorldView(): string {
                     return `
                       <article class="crime-card">
                         <div class="crime-card-head">
+                          <span class="tier-crest crest-${v.tier.toLowerCase()}">${tierCrestSvg(v.tier, 44)}</span>
                           <h3 class="crime-card-title">${escapeHtml(v.name)}</h3>
                           <span class="tier-pill">${v.tier} · ${effectiveHp} HP</span>
                         </div>
@@ -674,7 +675,8 @@ function renderCodexView(): string {
                       (v) => `
                         <article class="crime-card">
                           <div class="crime-card-head">
-                            <h3 class="crime-card-title">${escapeHtml(v.name)}</h3>
+                            <span class="tier-crest crest-${v.tier.toLowerCase()}">${tierCrestSvg(v.tier, 44)}</span>
+                          <h3 class="crime-card-title">${escapeHtml(v.name)}</h3>
                             <span class="tier-pill">${v.tier} · ${v.maxHp} HP</span>
                           </div>
                           <div class="muted">${v.xpReward} XP${v.rareDropCardId ? ` · Drop: ${escapeHtml(getCardById(v.rareDropCardId).name)}` : ''}${v.eventWeek ? ` · ${escapeHtml(v.eventWeek)}` : ''}</div>

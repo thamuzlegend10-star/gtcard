@@ -38,7 +38,9 @@
 
   /* Type */
   --font-display: 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif;
-  --font-body: 'Nunito', 'Poppins', system-ui, sans-serif;
+  --font-body: 'Rubik', 'Nunito', 'Poppins', system-ui, sans-serif;
+  --font-comic: 'Bangers', 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif; /* callouts, banners, villain names */
+  --font-stat: 'Space Grotesk', 'Rubik', system-ui, sans-serif; /* numbers, timers, meters */
   --font-pixel: var(--font-body); /* legacy name still referenced by older rules */
 
   /* Shape */
