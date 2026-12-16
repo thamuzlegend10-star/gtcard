@@ -10,6 +10,8 @@ A turn-based Superpower Card battle web game inspired by Growtopia Crimefighting
 - **Backpack & Items:** Every win drops 1 to 2 of 63 collectible items (hair, masks, suits, capes, weapons, badges) in five rarities, from common to legendary. Duplicates stack, items can be equipped to change your hero in battle, and collection achievements track your progress.
 - **Tactical Battle UI:** Simultaneous turn resolution, element counter cycle (`Ice > Fire > Muscle > Lightning > Ice`), hidden villain intent (`NEXT MOVE: ???` unless revealed with `Super Speed`), drag-and-drop card play, and `1`–`5` keyboard shortcuts.
 
+- **Comic look and battle effects:** Hand-drawn comic surface, element-shaped hit bursts (embers, ice shards, shockwaves, lightning bolts, cosmic stars), ghost-damage HP bars, status chips with turn counters, card frames by rarity (rare gold, cosmic midnight blue with gold and cyan foil), a fight intro banner, direction-aware screen slides and victory confetti. Effects live in `src/render/battleFx.ts` and `src/render/confetti.ts`. They use small fixed-size particle pools, never change battle rules, and switch off under the system's reduced-motion setting.
+
 ## Getting Started
 
 Just open `index.html` in your browser (double-click it). No server, install, or build step is needed. The same files work on GitHub Pages.
