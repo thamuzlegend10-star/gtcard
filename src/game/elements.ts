@@ -1,4 +1,4 @@
-export type ElementType = 'fire' | 'muscle' | 'lightning' | 'ice';
+export type ElementType = 'plasma' | 'gale' | 'alloy' | 'sonic';
 export type CardElement = ElementType | 'cosmic';
 
 export interface ElementMeta {
@@ -6,54 +6,54 @@ export interface ElementMeta {
   label: string;
   color: string;
   darkColor: string;
-  emoji: string;
+  tag: string;
   beats: ElementType | null;
 }
 
 export const ELEMENTS: Record<CardElement, ElementMeta> = {
-  fire: {
-    id: 'fire',
-    label: 'FIRE',
+  plasma: {
+    id: 'plasma',
+    label: 'PLASMA',
     color: '#e5484d',
     darkColor: '#8c1818',
-    emoji: 'F',
-    beats: 'muscle',
+    tag: 'P',
+    beats: 'alloy',
   },
-  muscle: {
-    id: 'muscle',
-    label: 'MUSCLE',
-    color: '#2f9e44',
-    darkColor: '#195e28',
-    emoji: 'M',
-    beats: 'lightning',
-  },
-  lightning: {
-    id: 'lightning',
-    label: 'LIGHTNING',
-    color: '#f59f00',
-    darkColor: '#8f5800',
-    emoji: 'L',
-    beats: 'ice',
-  },
-  ice: {
-    id: 'ice',
-    label: 'ICE',
+  gale: {
+    id: 'gale',
+    label: 'GALE',
     color: '#1098ad',
     darkColor: '#095b68',
-    emoji: 'I',
-    beats: 'fire',
+    tag: 'G',
+    beats: 'plasma',
+  },
+  alloy: {
+    id: 'alloy',
+    label: 'ALLOY',
+    color: '#2f9e44',
+    darkColor: '#195e28',
+    tag: 'A',
+    beats: 'sonic',
+  },
+  sonic: {
+    id: 'sonic',
+    label: 'SONIC',
+    color: '#f59f00',
+    darkColor: '#8f5800',
+    tag: 'S',
+    beats: 'gale',
   },
   cosmic: {
     id: 'cosmic',
     label: 'COSMIC',
     color: '#6b8bef',
     darkColor: '#2b3f9e',
-    emoji: 'C',
+    tag: 'C',
     beats: null,
   },
 };
 
-export const ELEMENT_LIST: ElementType[] = ['fire', 'muscle', 'lightning', 'ice'];
+export const ELEMENT_LIST: ElementType[] = ['plasma', 'gale', 'alloy', 'sonic'];
 
 export type MatchupResult = 'advantage' | 'clash' | 'disadvantage';
 

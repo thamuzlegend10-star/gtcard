@@ -18,22 +18,17 @@
   /* Status */
   --color-danger: #b42318;
   --color-neutral: #d8d2c4;
-  --rarity-common: var(--color-neutral);
-  --rarity-uncommon: var(--color-success-fill);
-  --rarity-rare: #7fd3df;
-  --rarity-epic: #e8c75a;
-  --rarity-legendary: var(--color-accent);
   --color-scrim: rgba(22, 18, 15, 0.7);
   --color-veil-paper: rgba(244, 236, 216, 0.82);
   --color-veil-success: rgba(141, 219, 155, 0.85);
   --color-success: #1f7a3a;
   --color-success-fill: #8ddb9b;
 
-  /* Elemental card roles: semantic only, never decoration */
-  --el-fire: #e5484d;
-  --el-muscle: #2f9e44;
-  --el-lightning: #f59f00;
-  --el-ice: #1098ad;
+  /* Style card roles: Plasma, Gale, Alloy, Sonic + Cosmic. Zero purple, all >= 4.5:1 with ink. */
+  --el-plasma: #e5484d;
+  --el-gale: #1098ad;
+  --el-alloy: #2f9e44;
+  --el-sonic: #f59f00;
   --el-cosmic: #6b8bef;
 
   /* Card frames: rare is gold, cosmic is midnight blue with gold and cyan foil. No purple. */
@@ -51,9 +46,8 @@
   /* Type */
   --font-display: 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif;
   --font-body: 'Rubik', 'Nunito', 'Poppins', system-ui, sans-serif;
-  --font-comic: 'Bangers', 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif; /* callouts, banners, villain names */
-  --font-stat: 'Space Grotesk', 'Rubik', system-ui, sans-serif; /* numbers, timers, meters */
-  --font-pixel: var(--font-body); /* legacy name still referenced by older rules */
+  --font-comic: 'Bangers', 'Lilita One', 'Archivo Black', Impact, 'Arial Narrow', sans-serif;
+  --font-stat: 'Space Grotesk', 'Rubik', system-ui, sans-serif;
 
   /* Shape */
   --border-w: 3px;

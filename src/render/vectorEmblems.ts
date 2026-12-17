@@ -1,10 +1,5 @@
 import type { CardElement } from '../game/elements';
-import { drawBadge, drawCape, drawHair, drawMask, drawMaskEyes, drawSuitPattern, drawWeapon, poly } from './heroOverlays';
-import type { HeroLook } from './heroOverlays';
 
-export type { HeroLook } from './heroOverlays';
-
-/** Comic palette shared by the battle canvas. Mirrors replica/design/tokens.css. */
 export const COMIC = {
   ink: '#16120f',
   paper: '#f4ecd8',
@@ -14,6 +9,14 @@ export const COMIC = {
   muted: '#5a5046',
   charcoal: '#2a231d',
 } as const;
+
+type Pt = [number, number];
+
+export function poly(ctx: CanvasRenderingContext2D, pts: readonly Pt[]): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+}
 
 function starPath(ctx: CanvasRenderingContext2D, sides: number, rOuter: number, rInner: number, rot: number): void {
   ctx.beginPath();
@@ -28,72 +31,74 @@ function starPath(ctx: CanvasRenderingContext2D, sides: number, rOuter: number, 
   ctx.closePath();
 }
 
-/** Draws a crisp vector elemental emblem (no pixel art). */
+/** Draws a crisp vector emblem for the 4 combat styles + Cosmic. */
 export function drawVectorElementEmblem(ctx: CanvasRenderingContext2D, el: CardElement, x: number, y: number, size: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = COMIC.ink;
-  ctx.lineWidth = 2.5;
-
-  const flame = (s: number) => {
-    ctx.beginPath();
-    ctx.moveTo(0, -s);
-    ctx.quadraticCurveTo(s * 0.9, -s * 0.2, s * 0.65, s * 0.65);
-    ctx.quadraticCurveTo(0, s * 1.05, -s * 0.65, s * 0.65);
-    ctx.quadraticCurveTo(-s * 0.9, -s * 0.2, 0, -s);
-    ctx.closePath();
-  };
+  ctx.lineWidth = 2.4;
 
   switch (el) {
-    case 'fire':
-      ctx.fillStyle = '#ff6b2b';
-      flame(size);
+    case 'plasma':
+      ctx.fillStyle = '#e5484d';
+      starPath(ctx, 3, size, size * 0.44, -Math.PI / 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#ffbe2e';
-      flame(size * 0.55);
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.34, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
       break;
-    case 'ice':
-      ctx.fillStyle = '#66d9e8';
-      poly(ctx, [[0, -size], [size * 0.72, 0], [0, size], [-size * 0.72, 0]]);
+    case 'gale':
+      ctx.fillStyle = '#1098ad';
+      poly(ctx, [[0, -size], [size * 0.85, -size * 0.1], [size * 0.2, size * 0.1], [0, size], [-size * 0.85, size * 0.1], [-size * 0.2, -size * 0.1]]);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#e3fafc';
-      poly(ctx, [[0, -size * 0.55], [size * 0.32, 0], [0, size * 0.55], [-size * 0.32, 0]]);
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.24, 0, Math.PI * 2);
       ctx.fill();
       break;
-    case 'muscle':
-      ctx.fillStyle = '#37b24d';
-      ctx.beginPath();
-      ctx.roundRect(-size * 0.65, -size * 0.55, size * 1.3, size * 1.1, size * 0.3);
+    case 'alloy':
+      ctx.fillStyle = '#2f9e44';
+      poly(ctx, [[0, -size], [size * 0.82, -size * 0.5], [size * 0.76, size * 0.32], [0, size], [-size * 0.76, size * 0.32], [-size * 0.82, -size * 0.5]]);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#8ce99a';
-      ctx.beginPath();
-      ctx.roundRect(-size * 0.4, -size * 0.32, size * 0.8, size * 0.36, size * 0.14);
+      poly(ctx, [[0, -size * 0.48], [size * 0.38, -size * 0.18], [0, size * 0.46], [-size * 0.38, -size * 0.18]]);
       ctx.fill();
       break;
-    case 'lightning':
-      ctx.fillStyle = '#ffbe2e';
-      poly(ctx, [[size * 0.2, -size], [-size * 0.55, size * 0.1], [0, size * 0.1], [-size * 0.2, size], [size * 0.55, -size * 0.1], [0, -size * 0.1]]);
+    case 'sonic':
+      ctx.fillStyle = '#f59f00';
+      poly(ctx, [[-size * 0.75, -size * 0.4], [-size * 0.2, -size * 0.4], [size * 0.35, -size * 0.9], [size * 0.35, size * 0.9], [-size * 0.2, size * 0.4], [-size * 0.75, size * 0.4]]);
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = '#ffbe2e';
+      ctx.lineWidth = 2.4;
+      for (const rad of [size * 0.58, size * 0.88]) {
+        ctx.beginPath();
+        ctx.arc(size * 0.28, 0, rad, -Math.PI * 0.36, Math.PI * 0.36);
+        ctx.stroke();
+      }
       break;
     case 'cosmic':
       ctx.fillStyle = '#8fa8f5';
-      starPath(ctx, 4, size, size * 0.42, -Math.PI / 2);
+      starPath(ctx, 4, size, size * 0.4, -Math.PI / 2);
       ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.95, size * 0.34, -0.45, 0, Math.PI * 2);
       ctx.stroke();
       break;
   }
-
   ctx.restore();
 }
 
-/** Hard offset shadow under a path: fills the path in ink, shifted down-right. */
 function hardShadow(ctx: CanvasRenderingContext2D, path: () => void, dx = 4, dy = 4): void {
   ctx.save();
   ctx.translate(dx, dy);
@@ -104,29 +109,23 @@ function hardShadow(ctx: CanvasRenderingContext2D, path: () => void, dx = 4, dy 
 }
 
 /** Draws the Hero as an ink-outlined comic shield crest. */
-export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, look: HeroLook = {}): void {
+export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.lineJoin = 'round';
 
-  if (look.cape) drawCape(ctx, look.cape);
-
   const shield = () => poly(ctx, [[0, -52], [44, -36], [38, 18], [0, 50], [-38, 18], [-44, -36]]);
   hardShadow(ctx, shield);
-  ctx.fillStyle = look.suit ? look.suit.c1 : COMIC.surface;
+  ctx.fillStyle = COMIC.surface;
   ctx.strokeStyle = COMIC.ink;
   ctx.lineWidth = 4;
   shield();
   ctx.fill();
-  if (look.suit) drawSuitPattern(ctx, look.suit, shield);
-  shield();
   ctx.stroke();
 
   ctx.lineWidth = 2;
   poly(ctx, [[0, -43], [35, -30], [30, 14], [0, 40], [-30, 14], [-35, -30]]);
   ctx.stroke();
-
-  if (look.weapon) drawWeapon(ctx, look.weapon);
 
   ctx.fillStyle = COMIC.paper;
   ctx.lineWidth = 3;
@@ -135,29 +134,26 @@ export function drawHeroLogoCharacter(ctx: CanvasRenderingContext2D, x: number, 
   ctx.fill();
   ctx.stroke();
 
-  if (look.hair) drawHair(ctx, look.hair);
+  ctx.fillStyle = COMIC.ink;
+  ctx.beginPath();
+  ctx.roundRect(-20, -15, 40, 13, 5);
+  ctx.fill();
 
-  if (look.mask) {
-    drawMask(ctx, look.mask);
-  } else {
-    ctx.fillStyle = COMIC.ink;
-    ctx.beginPath();
-    ctx.roundRect(-20, -15, 40, 13, 5);
-    ctx.fill();
-    drawMaskEyes(ctx, COMIC.surface);
-  }
+  ctx.fillStyle = COMIC.surface;
+  poly(ctx, [[-14, -11], [-3, -9], [-13, -5]]);
+  ctx.fill();
+  poly(ctx, [[14, -11], [3, -9], [13, -5]]);
+  ctx.fill();
 
   ctx.fillStyle = COMIC.accent;
   ctx.lineWidth = 3;
   poly(ctx, [[-20, 16], [0, 31], [20, 16], [14, 9], [0, 20], [-14, 9]]);
   ctx.fill();
   ctx.stroke();
-
-  if (look.badge) drawBadge(ctx, look.badge);
   ctx.restore();
 }
 
-/** Draws the Villain as a bold ink-outlined octagon crest. The accent color marks the villain. */
+/** Draws the Villain as an ink-outlined octagon crest. */
 export function drawVillainLogoCharacter(ctx: CanvasRenderingContext2D, x: number, y: number, accentColor: string, tier: string): void {
   ctx.save();
   ctx.translate(x, y);
@@ -207,12 +203,10 @@ export function drawVillainLogoCharacter(ctx: CanvasRenderingContext2D, x: numbe
   ctx.beginPath();
   ctx.roundRect(-12, 11, 24, 7, 3);
   ctx.fill();
-
   ctx.restore();
 }
 
 let halftoneTile: CanvasPattern | null = null;
-
 function getHalftonePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   if (halftoneTile) return halftoneTile;
   if (typeof document === 'undefined') return null;
@@ -239,7 +233,7 @@ const NEAR_BUILDINGS = [
   [0.72, 0.46, 0.07], [0.80, 0.56, 0.09], [0.90, 0.38, 0.08],
 ] as const;
 
-/** Comic arena: paper sky with halftone dots, speed lines, ink-outlined skyline and street. */
+/** Comic arena: paper sky with halftone dots, speed lines, skyline and street. */
 export function drawCleanArenaBackdrop(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -252,7 +246,6 @@ export function drawCleanArenaBackdrop(
   ctx.fillStyle = COMIC.paper;
   ctx.fillRect(0, 0, W, H);
 
-  // Speed lines radiating from behind the fighters
   const cx = W / 2;
   const cy = floorY * 0.6;
   const R = Math.hypot(W, H);
@@ -279,7 +272,6 @@ export function drawCleanArenaBackdrop(
   ctx.fillRect(0, 0, W, floorY);
   ctx.restore();
 
-  // Searchlights
   ctx.fillStyle = 'rgba(255, 252, 240, 0.55)';
   for (const [bx, phase, speed] of [[0.18, 0, 0.45], [0.84, 2.1, 0.38]] as const) {
     const sx = W * bx;
@@ -293,7 +285,6 @@ export function drawCleanArenaBackdrop(
     ctx.fill();
   }
 
-  // Far skyline (parallax 1)
   const farTile = Math.max(W, 360);
   const farOffset = -((t * 4) % farTile);
   ctx.fillStyle = 'rgba(90, 80, 70, 0.16)';
@@ -304,7 +295,6 @@ export function drawCleanArenaBackdrop(
     }
   }
 
-  // Near skyline & rooftop details (parallax 2)
   ctx.save();
   ctx.translate(Math.round(Math.sin(t * 0.25) * W * 0.006), 0);
   ctx.lineWidth = 3;
@@ -322,41 +312,8 @@ export function drawCleanArenaBackdrop(
       for (let wx = bx + 8; wx < bx + bw - 10; wx += 16) ctx.fillRect(wx, wy, 7, 10);
     }
   }
-
-  ctx.strokeStyle = COMIC.ink;
-  ctx.fillStyle = COMIC.paperDeep;
-  for (const [rx, rh, rw, kind] of [[0.10, 0.52, 0.08, 'antenna'], [0.80, 0.56, 0.09, 'tank'], [0.19, 0.36, 0.06, 'antenna'], [0.90, 0.38, 0.08, 'tank']] as const) {
-    const bx = Math.round(W * rx);
-    const bw = Math.round(W * rw);
-    const top = floorY - Math.round(floorY * rh);
-    if (kind === 'antenna') {
-      const ax = bx + Math.round(bw * 0.5);
-      ctx.beginPath();
-      ctx.moveTo(ax, top);
-      ctx.lineTo(ax, top - 26);
-      ctx.moveTo(ax - 7, top - 18);
-      ctx.lineTo(ax + 7, top - 18);
-      ctx.stroke();
-      if (Math.sin(t * 3 + rx * 10) > 0) {
-        ctx.fillStyle = tint;
-        ctx.beginPath();
-        ctx.arc(ax, top - 28, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = COMIC.paperDeep;
-      }
-    } else {
-      const tw = Math.round(bw * 0.4);
-      const tx = bx + Math.round(bw * 0.3);
-      ctx.fillRect(tx, top - 18, tw, 18);
-      ctx.strokeRect(tx, top - 18, tw, 18);
-      poly(ctx, [[tx - 2, top - 18], [tx + tw / 2, top - 28], [tx + tw + 2, top - 18]]);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
   ctx.restore();
 
-  // Street & kerb
   ctx.fillStyle = COMIC.ink;
   ctx.fillRect(0, floorY, W, H - floorY);
   ctx.fillStyle = COMIC.paperDeep;
@@ -372,14 +329,14 @@ export function drawCleanArenaBackdrop(
 }
 
 const ELEMENT_PATHS: Record<CardElement, string> = {
-  fire: `<path d="M12 2 C19 8 20 14 17 19 C15 22 9 22 7 19 C4 14 6 9 12 2 Z" fill="#e5484d"/><path d="M12 11 C15 14 15 17 12 19 C9 17 9 14 12 11 Z" fill="#ffbe2e" stroke="none"/>`,
-  ice: `<path d="M12 2 L19 12 L12 22 L5 12 Z" fill="#66d9e8"/><path d="M12 7 L15 12 L12 17 L9 12 Z" fill="#e3fafc" stroke="none"/>`,
-  muscle: `<path d="M6 10 C6 6 9 5 11 6 L12 4 L18 6 L19 13 C19 18 15 21 11 20 C7 19 5 15 6 10 Z" fill="#2f9e44"/><path d="M9 10 H15 M9 13 H15" stroke="${COMIC.ink}" stroke-width="1.6" fill="none"/>`,
-  lightning: `<path d="M14 2 L5 13 H11 L9 22 L19 10 H13 Z" fill="#f59f00"/>`,
-  cosmic: `<path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z" fill="#b4c4f8"/>`,
+  plasma: `<path d="M12 2 L14.8 7.8 L21 6.8 L16.2 12 L20 18.8 L12 15.6 L4 18.8 L7.8 12 L3 6.8 L9.2 7.8 Z" fill="#e5484d"/><circle cx="12" cy="12" r="3.4" fill="#ffd43b"/>`,
+  gale: `<path d="M12 2 L20.5 11 L14.5 13 L12 22 L3.5 13 L9.5 11 Z" fill="#1098ad"/><circle cx="12" cy="12" r="2.6" fill="#e3fafc" stroke="none"/>`,
+  alloy: `<path d="M12 2 L20 6 V14 C20 18.5 16 21 12 22 C8 21 4 18.5 4 14 V6 Z" fill="#2f9e44"/><path d="M12 7 L16 11 L12 16.5 L8 11 Z" fill="#8ce99a" stroke="none"/>`,
+  sonic: `<path d="M3 9 H7 L12.5 4 V20 L7 15 H3 Z" fill="#f59f00"/><path d="M16 8.2 A5 5 0 0 1 16 15.8 M19 5.8 A8.2 8.2 0 0 1 19 18.2" fill="none"/>`,
+  cosmic: `<path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z" fill="#b4c4f8"/><ellipse cx="12" cy="12" rx="9" ry="3.2" transform="rotate(-24 12 12)" fill="none" stroke="#ffd43b" stroke-width="1.6"/>`,
 };
 
-/** Inline SVG badge glyph for an element (decorative, aria-hidden). */
+/** Inline SVG badge glyph for a combat style (decorative, aria-hidden). */
 export function elementGlyphSvg(element: CardElement, size: number): string {
   return `<svg class="el-glyph" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" stroke="${COMIC.ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ELEMENT_PATHS[element]}</svg>`;
 }

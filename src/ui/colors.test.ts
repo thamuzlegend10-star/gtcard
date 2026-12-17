@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMIC } from '../render/vectorEmblems';
+import { ELEMENTS } from '../game/elements';
 
 const tokensCss = readFileSync('replica/design/tokens.css', 'utf8');
 const styleCss = readFileSync('src/style.css', 'utf8');
@@ -20,6 +21,7 @@ function lum(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
+
 function contrast(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
@@ -61,9 +63,9 @@ describe('color rules', () => {
       ['color-text-muted', 'color-paper'], ['color-text-muted', 'color-surface-inset'], ['color-text-muted', 'color-neutral'],
       ['color-on-accent', 'color-accent'], ['color-paper', 'color-ink'], ['color-danger', 'color-surface'],
       ['color-success', 'color-surface'], ['color-ink', 'color-success-fill'],
-      ['color-ink', 'el-fire'], ['color-ink', 'el-muscle'], ['color-ink', 'el-lightning'], ['color-ink', 'el-ice'], ['color-ink', 'el-cosmic'],
-      ['color-paper', 'color-midnight'], ['color-gold-light', 'color-midnight'], ['color-cyan-light', 'color-midnight'], ['color-paper', 'color-midnight-deep'], ['color-ink', 'color-gold-light'], ['color-ink', 'color-gold'],
-      ['color-ink', 'rarity-common'], ['color-ink', 'rarity-uncommon'], ['color-ink', 'rarity-rare'], ['color-ink', 'rarity-epic'], ['color-ink', 'rarity-legendary'],
+      ['color-ink', 'el-plasma'], ['color-ink', 'el-gale'], ['color-ink', 'el-alloy'], ['color-ink', 'el-sonic'], ['color-ink', 'el-cosmic'],
+      ['color-paper', 'color-midnight'], ['color-gold-light', 'color-midnight'], ['color-cyan-light', 'color-midnight'],
+      ['color-paper', 'color-midnight-deep'], ['color-ink', 'color-gold-light'], ['color-ink', 'color-gold'],
     ];
     const fails = pairs.filter(([fg, bg]) => contrast(resolve(fg), resolve(bg)) < 4.5).map(([a, b]) => `${a} on ${b}: ${contrast(resolve(a), resolve(b)).toFixed(2)}`);
     expect(fails).toEqual([]);
@@ -78,11 +80,9 @@ describe('color rules', () => {
   });
 });
 
-import { ELEMENTS } from '../game/elements';
-
-describe('element colors', () => {
+describe('style colors', () => {
   test('ELEMENTS match the --el tokens', () => {
-    for (const el of ['fire', 'muscle', 'lightning', 'ice', 'cosmic'] as const) {
+    for (const el of ['plasma', 'gale', 'alloy', 'sonic', 'cosmic'] as const) {
       expect(ELEMENTS[el].color).toBe(resolve(`el-${el}`));
     }
   });

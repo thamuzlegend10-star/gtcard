@@ -4,14 +4,13 @@ import { describeStatuses } from '../game/state';
 import { drawBattleFx, getBattleFx, ghostRatio, projectilePoint, updateBattleFx } from './battleFx';
 import type { SideHud } from './battleFx';
 import type { BattleState, CombatantState, CombatantStatuses } from '../game/types';
-import { poly } from './heroOverlays';
-import type { HeroLook } from './heroOverlays';
 import {
   COMIC,
   drawCleanArenaBackdrop,
   drawHeroLogoCharacter,
   drawVectorElementEmblem,
   drawVillainLogoCharacter,
+  poly,
 } from './vectorEmblems';
 
 export const VIRTUAL_W = 1100;
@@ -90,15 +89,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.fillText(text, x, y);
 }
 
-function outlinedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  fill: string,
-  outline: string,
-  outlineWidth: number,
-): void {
+function outlinedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fill: string, outline: string, outlineWidth: number): void {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.strokeStyle = outline;
@@ -116,14 +107,14 @@ function skewRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
 interface BarHud {
   ghost: number;
   pulse: number;
-  shield: 'ice' | 'egg' | null;
+  shield: 'full' | 'small' | 'armor' | null;
 }
 
 function barHud(hud: SideHud, c: { hp: number; maxHp: number }, st: CombatantStatuses): BarHud {
   return {
     ghost: ghostRatio(hud, c),
     pulse: hud.pulse,
-    shield: st.iceBarrier ? 'ice' : st.eggShieldTurns > 0 ? 'egg' : null,
+    shield: st.barrier ? 'full' : st.smallShieldTurns > 0 ? 'small' : st.armor > 0 ? 'armor' : null,
   };
 }
 
@@ -181,40 +172,29 @@ function drawUniqueHealthBar(
     ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
     skewRect(ctx, x + 1, y + 3, (w - 6) * ratio, 4, skew + 2);
     ctx.fill();
-  }
-
-  if (hud.pulse > 0.01) {
-    ctx.fillStyle = `rgba(255, 250, 240, ${(0.6 * hud.pulse).toFixed(3)})`;
-    slant(0, ratio);
-    ctx.fill();
-    ctx.strokeStyle = `rgba(105, 219, 124, ${hud.pulse.toFixed(3)})`;
-    ctx.lineWidth = 3;
-    skewRect(ctx, x - 2, y - 2, w + 4, h + 4, skew);
-    ctx.stroke();
+    if (hud.pulse > 0) {
+      ctx.save();
+      ctx.globalAlpha = hud.pulse * 0.65;
+      ctx.fillStyle = '#ffffff';
+      slant(0, ratio);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   if (hud.shield) {
+    const frame = () => skewRect(ctx, x - 2, y - 2, w + 4, h + 4, skew);
     ctx.save();
-    const frame = () => skewRect(ctx, x - 4, y - 4, w + 8, h + 8, skew);
-    if (hud.shield === 'ice') {
-      ctx.fillStyle = 'rgba(191, 244, 255, 0.32)';
+    if (hud.shield === 'full') {
+      ctx.fillStyle = 'rgba(191, 244, 255, 0.2)';
       frame();
       ctx.fill();
       ctx.strokeStyle = '#7ce8ff';
       ctx.lineWidth = 2.5;
       frame();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 2;
-      for (let i = 1; i <= 3; i++) {
-        const gx = x + (w / 4) * i;
-        ctx.beginPath();
-        ctx.moveTo(gx + skew + 2, y - 1);
-        ctx.lineTo(gx - 2, y + h + 1);
-        ctx.stroke();
-      }
     } else {
-      ctx.strokeStyle = '#ffd43b';
+      ctx.strokeStyle = hud.shield === 'small' ? '#ffd43b' : '#8ce99a';
       ctx.lineWidth = 3;
       ctx.setLineDash([7, 4]);
       frame();
@@ -257,10 +237,10 @@ function drawUniqueHealthBar(
 
 function chipAccent(tag: string): string {
   const t = tag.toLowerCase();
-  if (/flame|overheat/.test(t)) return ELEMENTS.fire.color;
-  if (/ice|puddle|fire only|^no /.test(t)) return ELEMENTS.ice.color;
-  if (/speed|enrage|regen/.test(t)) return ELEMENTS.muscle.color;
-  if (/storm|overcharge|resuscitate/.test(t)) return ELEMENTS.lightning.color;
+  if (/dot|bomb|plasma|marks|weak/.test(t)) return ELEMENTS.plasma.color;
+  if (/barrier|dodge|gale|no /.test(t)) return ELEMENTS.gale.color;
+  if (/armor|drone|regen|thorns|alloy|revive/.test(t)) return ELEMENTS.alloy.color;
+  if (/empower|boost|sonic|radar|cap|exhaust/.test(t)) return ELEMENTS.sonic.color;
   return COMIC.charcoal;
 }
 
@@ -323,15 +303,12 @@ function drawStatusChips(
       ctx.beginPath();
       ctx.roundRect(cx - 2, cy - 2, it.w + 4, 20, 4);
       ctx.fill();
-
       ctx.fillStyle = bg;
       ctx.beginPath();
       ctx.roundRect(cx, cy, it.w, 16, 2);
       ctx.fill();
-
       ctx.fillStyle = it.accent;
       ctx.fillRect(cx, cy, 7, 16);
-
       ctx.fillStyle = COMIC.ink;
       ctx.textAlign = 'left';
       ctx.fillText(it.label, cx + 12, cy + 12);
@@ -356,7 +333,7 @@ function drawStatusChips(
 
 function drawStatusAura(ctx: CanvasRenderingContext2D, x: number, y: number, st: CombatantStatuses, t: number): void {
   ctx.save();
-  if (st.puddleTurns > 0) {
+  if (st.traps.length > 0) {
     ctx.strokeStyle = 'rgba(16, 152, 173, 0.7)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 2; i++) {
@@ -368,7 +345,7 @@ function drawStatusAura(ctx: CanvasRenderingContext2D, x: number, y: number, st:
     }
     ctx.globalAlpha = 1;
   }
-  if (st.iceBarrier) {
+  if (st.barrier) {
     const r = 58;
     const cy = y + 4;
     ctx.fillStyle = 'rgba(191, 244, 255, 0.18)';
@@ -385,16 +362,10 @@ function drawStatusAura(ctx: CanvasRenderingContext2D, x: number, y: number, st:
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    const g = (t * 0.45) % 1;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.85 * Math.sin(g * Math.PI)).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.55 + g * r * 1.1, cy - r * 0.7);
-    ctx.lineTo(x - r * 0.85 + g * r * 1.1, cy + r * 0.1);
-    ctx.stroke();
   }
-  if (st.eggShieldTurns > 0) {
-    ctx.fillStyle = 'rgba(255, 212, 59, 0.14)';
-    ctx.strokeStyle = '#ffd43b';
+  if (st.smallShieldTurns > 0 || st.armor > 0) {
+    ctx.fillStyle = st.smallShieldTurns > 0 ? 'rgba(255, 212, 59, 0.14)' : 'rgba(140, 233, 154, 0.14)';
+    ctx.strokeStyle = st.smallShieldTurns > 0 ? '#ffd43b' : '#8ce99a';
     ctx.lineWidth = 3;
     ctx.setLineDash([9, 6]);
     ctx.lineDashOffset = -t * 18;
@@ -490,13 +461,7 @@ function drawBubble(ctx: CanvasRenderingContext2D, bx: number, by: number, bw: n
   ctx.fill();
 }
 
-export function renderBattleCanvas(
-  ctx: CanvasRenderingContext2D,
-  state: BattleState,
-  viewW: number,
-  viewH: number,
-  look: HeroLook = {},
-): void {
+export function renderBattleCanvas(ctx: CanvasRenderingContext2D, state: BattleState, viewW: number, viewH: number): void {
   ctx.save();
   const motionOk = typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (state.shakeTimer > 0 && motionOk) {
@@ -530,7 +495,7 @@ export function renderBattleCanvas(
 
   drawFighter(
     ctx, heroX, heroY, 38, state.playerFlashTimer,
-    () => drawHeroLogoCharacter(ctx, heroX, heroY, look),
+    () => drawHeroLogoCharacter(ctx, heroX, heroY),
     state.player, HERO_BAR, 'HERO', false, fx.hero, L.barW, COMIC.surface,
     chipMinX, L.compact ? COMPACT_W / 2 - 2 : heroX + 170, arenaTime,
   );
@@ -547,7 +512,6 @@ export function renderBattleCanvas(
     outlinedText(ctx, state.villainTier, villainX, 17, COMIC.ink, COMIC.paper, 4);
   }
 
-  // Villain intent speech bubble
   {
     const { bubbleX: bx, bubbleY: by, bubbleW: bw } = L;
     const bh = 46;
@@ -557,16 +521,16 @@ export function renderBattleCanvas(
     drawBubble(ctx, bx, by, bw, bh, villainX, 0, 6, 6, 9);
 
     const room = bw - 56;
-    const revealed = state.player.statuses.superSpeedRevealNext && state.villainPendingSlot >= 0;
+    const revealed = state.player.statuses.revealNext && state.villainPendingSlot >= 0;
     if (revealed) {
       const pending = getCardById(state.villain.hand[state.villainPendingSlot]);
       const meta = ELEMENTS[pending.element];
-      drawVectorElementEmblem(ctx, pending.element === 'cosmic' ? 'muscle' : pending.element, bx + 24, by + 23, 13);
+      drawVectorElementEmblem(ctx, pending.element, bx + 24, by + 23, 13);
       ctx.textAlign = 'left';
       ctx.fillStyle = COMIC.ink;
       fitText(ctx, `NEXT: ${pending.name}`, bx + 46, by + 18, room);
       ctx.fillStyle = meta.darkColor;
-      fitText(ctx, `${meta.label} (SUPER SPEED!)`, bx + 46, by + 35, room);
+      fitText(ctx, `${meta.label} (RADAR!)`, bx + 46, by + 35, room);
     } else {
       ctx.fillStyle = COMIC.ink;
       ctx.beginPath();
@@ -580,7 +544,7 @@ export function renderBattleCanvas(
       ctx.fillStyle = COMIC.ink;
       fitText(ctx, 'NEXT MOVE: ???', bx + 46, by + 18, room);
       ctx.fillStyle = COMIC.muted;
-      fitText(ctx, 'HIDDEN (USE SUPER SPEED)', bx + 46, by + 35, room);
+      fitText(ctx, 'HIDDEN (USE RADAR CARD)', bx + 46, by + 35, room);
     }
   }
 
@@ -600,43 +564,29 @@ export function renderBattleCanvas(
   if (state.villainFlashTimer > 0) drawBurstWord(ctx, villainX - 78, heroY - 46, 'POW', 1 - state.villainFlashTimer / HIT_FLASH_SECONDS);
   if (state.playerFlashTimer > 0) drawBurstWord(ctx, heroX + 78, heroY - 46, 'BAM', 1 - state.playerFlashTimer / HIT_FLASH_SECONDS);
 
-  for (const ft of state.floatingTexts) {
-    const age = Math.max(0, 1 - ft.alpha);
-    const pop = motionOk ? 1 + 0.55 * Math.max(0, 1 - age / 0.14) : 1;
-    const arc = motionOk ? (ft.x > VIRTUAL_W / 2 ? 1 : -1) * 34 * age : 0;
-    const baseX = L.compact ? (ft.x > VIRTUAL_W / 2 ? villainX + (ft.x - 850) : heroX + (ft.x - 250)) : ft.x;
-    const baseY = L.compact ? heroY + (ft.y - 175) : ft.y;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, ft.alpha * 1.4));
-    ctx.font = `${Math.round(32 * pop)}px ${FONT_COMIC}`;
-    ctx.textAlign = 'center';
-    outlinedText(ctx, ft.text, baseX + arc, baseY, ft.text.startsWith('+') ? '#8ce99a' : ft.color, COMIC.ink, 6);
-    ctx.restore();
-  }
-
-  for (const n of fx.nums) {
-    const k = n.age / 0.9;
-    const pop = 1 + 0.5 * Math.max(0, 1 - n.age / 0.14);
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.55) / 0.45);
-    ctx.font = `${Math.round(30 * pop)}px ${FONT_COMIC}`;
-    ctx.textAlign = 'center';
-    outlinedText(ctx, n.text, n.x, n.y - 38 * k, '#8ce99a', COMIC.ink, 6);
-    ctx.restore();
-  }
-
   if (state.calloutTimer > 0 && state.callout) {
-    const since = Math.max(0, 0.9 - state.calloutTimer);
-    const pop = motionOk ? 1 + 0.45 * Math.max(0, 1 - since / 0.12) : 1;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, state.calloutTimer * 1.4);
-    ctx.translate(L.centerX, L.calloutY);
-    ctx.rotate(motionOk ? (-3 * Math.PI) / 180 : 0);
-    ctx.font = `${Math.round(L.calloutSize * 1.15 * pop)}px ${FONT_COMIC}`;
+    ctx.globalAlpha = Math.min(1, state.calloutTimer / 0.35);
+    ctx.font = `${L.calloutSize}px ${FONT_COMIC}`;
     ctx.textAlign = 'center';
-    outlinedText(ctx, state.callout, 0, 0, state.calloutColor, COMIC.ink, L.compact ? 6 : 8);
+    outlinedText(ctx, state.callout, L.centerX, L.calloutY, state.calloutColor, COMIC.ink, L.compact ? 4 : 6);
     ctx.restore();
   }
 
+  ctx.textAlign = 'center';
+  for (const ft of state.floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, ft.alpha));
+    ctx.font = `bold 24px ${FONT_STAT}`;
+    outlinedText(ctx, ft.text, ft.x, ft.y, ft.color, COMIC.ink, 4);
+    ctx.restore();
+  }
+  for (const hn of fx.nums) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - hn.age / 0.9);
+    ctx.font = `bold 22px ${FONT_STAT}`;
+    outlinedText(ctx, hn.text, hn.x, hn.y - hn.age * 42, '#8ce99a', COMIC.ink, 4);
+    ctx.restore();
+  }
   ctx.restore();
 }

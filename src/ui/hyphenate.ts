@@ -1,23 +1,22 @@
-// Break points for long card words, so narrow phone cards wrap at a syllable
-// instead of mid-letter. Browsers hyphenate unevenly, so the points are explicit.
+// Break points for long card words so narrow phone cards wrap cleanly at a syllable.
 const BREAKS: Record<string, string> = {
-  'All-Rounder': 'All-Round­er',
-  Backbreaker: 'Back­breaker',
-  Incinerate: 'Incin­erate',
-  Megawatt: 'Mega­watt',
-  Overcharge: 'Over­charge',
-  Overheat: 'Over­heat',
-  Pineapple: 'Pine­apple',
-  Regeneration: 'Regen­eration',
-  Resuscitate: 'Resus­citate',
-  Shocking: 'Shock­ing',
-  Strength: 'Strength',
-  Thunderstorm: 'Thunder­storm',
+  Backbreaker: 'Back\u00ADbreaker',
+  Pineapple: 'Pine\u00ADapple',
+  Resonance: 'Reso\u00ADnance',
+  Thunderstorm: 'Thunder\u00ADstorm',
 };
+
+function splitWord(part: string): string {
+  if (BREAKS[part]) return BREAKS[part];
+  const clean = part.replace(/\W/g, '');
+  if (clean.length < 9) return part;
+  const mid = Math.floor(part.length / 2);
+  return `${part.slice(0, mid)}\u00AD${part.slice(mid)}`;
+}
 
 export function softHyphenate(text: string): string {
   return text
     .split(' ')
-    .map((w) => BREAKS[w] ?? w)
+    .map((w) => (w.includes('-') ? w.split('-').map(splitWord).join('-') : splitWord(w)))
     .join(' ');
 }

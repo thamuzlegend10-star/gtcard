@@ -1,8 +1,4 @@
-import { equipItem, uniqueOwned, unequipItem, unlockCollectionAchievements, COLLECTION_ACHIEVEMENTS } from './game/collection';
-import { ITEM_CATALOG, ITEM_KINDS, KIND_LABEL, RARITIES, RARITY_LABEL, getItemById, heroLookFromEquipped } from './game/items';
-import type { ItemKind, Rarity } from './game/items';
 import { escapeHtml } from './ui/html';
-import { filterItems, renderItemCard, renderItemDropList } from './ui/itemViews';
 import { formatCount } from './ui/format';
 import { openSaveCode } from './ui/saveCode';
 import { renderCycleWheel } from './ui/cycleWheel';
@@ -12,11 +8,10 @@ import { softHyphenate } from './ui/hyphenate';
 import './style.css';
 import { sfx } from './engine/audio';
 import { SeededRNG } from './engine/rng';
-import { addRareCopy, isCardAvailable, ownedCopies, sanitizeDeck } from './game/cardStock';
-import { CARD_CATALOG, getCardById } from './game/cards';
-import { ELEMENTS } from './game/elements';
-import type { CardElement } from './game/elements';
-import { ACHIEVEMENTS, BASE_ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG, type GearDef } from './game/gear';
+import { isCardAvailable, sanitizeDeck, unlockCard } from './game/cardStock';
+import { CARD_CATALOG, cardRole, getCardById } from './game/cards';
+import { ELEMENTS, type CardElement } from './game/elements';
+import { ACHIEVEMENTS, EVENT_SUMMON_ITEMS, GEAR_CATALOG, type GearDef } from './game/gear';
 import {
   createBattleState,
   fleeBattle,
@@ -34,7 +29,7 @@ import {
   saveProgress,
   saveWorldCrimes,
 } from './game/storage';
-import type { BattleState, GameView, PlayerProgress, WorldCrime } from './game/types';
+import type { BattleState, CardRole, GameView, PlayerProgress, WorldCrime } from './game/types';
 import {
   getVillainById,
   rollCrimeWaveVillains,
@@ -51,31 +46,38 @@ import { attachPointerDrag } from './ui/dragDrop';
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Missing #app root element');
 
-type DeckSubTab = 'fire' | 'ice' | 'muscle' | 'lightning' | 'rare' | 'cosmic' | 'gear';
+type DeckSubTab = 'plasma' | 'gale' | 'alloy' | 'sonic' | 'cosmic' | 'rare' | 'gear';
+type DeckRoleFilter = 'all' | CardRole;
 type ShopSubTab = 'items' | 'gear';
 type CodexSubTab = 'rules' | 'villains' | 'trophies';
 type VillainFilter = 'ALL' | VillainTier;
 
 const UI_KEY = 'gt_crimefighting_ui_v1';
 const CYCLE_SEEN_KEY = 'gt_crimefighting_cycle_seen_v1';
-const VIEW_ORDER: GameView[] = ['world', 'deck', 'shop', 'backpack', 'codex'];
-const DECK_TABS: DeckSubTab[] = ['fire', 'ice', 'muscle', 'lightning', 'rare', 'cosmic', 'gear'];
+const VIEW_ORDER: GameView[] = ['world', 'deck', 'shop', 'codex'];
+const DECK_TABS: DeckSubTab[] = ['plasma', 'gale', 'alloy', 'sonic', 'cosmic', 'rare', 'gear'];
+const ROLE_FILTERS: { id: DeckRoleFilter; label: string }[] = [
+  { id: 'all', label: 'ALL' },
+  { id: 'attack', label: 'ATTACK' },
+  { id: 'defense', label: 'DEFENSE' },
+  { id: 'control', label: 'CONTROL' },
+  { id: 'passive', label: 'PASSIVE' },
+];
 
 let progress: PlayerProgress = loadProgress();
 let equippedDeck: [string, string, string, string, string] = loadEquippedDeck();
 let worldCrimes: WorldCrime[] = loadWorldCrimes();
 let selectedDeckSlot = 0;
 let currentView: GameView = 'world';
-let deckSubTab: DeckSubTab = 'fire';
+let deckSubTab: DeckSubTab = 'plasma';
+let deckRoleFilter: DeckRoleFilter = 'all';
+let deckSearch = '';
 let shopSubTab: ShopSubTab = 'items';
 let codexSubTab: CodexSubTab = 'rules';
 let villainFilter: VillainFilter = 'ALL';
 let battle: BattleState | null = null;
 let battleDrawerOpen = false;
 let shopNotice = '';
-let bpKind: ItemKind | 'all' = 'all';
-let bpRarity: Rarity | 'all' = 'all';
-let bpNotice = '';
 let currentFps = 60;
 let suppressNextClick = false;
 let showCycleIntro = false;
@@ -92,7 +94,7 @@ function saveUiState(): void {
   try {
     sessionStorage.setItem(
       UI_KEY,
-      JSON.stringify({ currentView, deckSubTab, shopSubTab, codexSubTab, villainFilter, bpKind, bpRarity, selectedDeckSlot }),
+      JSON.stringify({ currentView, deckSubTab, deckRoleFilter, shopSubTab, codexSubTab, villainFilter, selectedDeckSlot }),
     );
   } catch { /* storage unavailable */ }
 }
@@ -103,12 +105,11 @@ function restoreUiState(): void {
     if (!raw) return;
     const u = JSON.parse(raw) as Record<string, unknown>;
     currentView = pick(VIEW_ORDER, u.currentView, 'world');
-    deckSubTab = pick(DECK_TABS, u.deckSubTab, 'fire');
+    deckSubTab = pick(DECK_TABS, u.deckSubTab, 'plasma');
+    deckRoleFilter = pick(['all', 'attack', 'defense', 'control', 'passive'] as const, u.deckRoleFilter, 'all');
     shopSubTab = pick(['items', 'gear'] as const, u.shopSubTab, 'items');
     codexSubTab = pick(['rules', 'villains', 'trophies'] as const, u.codexSubTab, 'rules');
     villainFilter = pick(['ALL', 'VILLAIN', 'MASTERMIND', 'SUPERVILLAIN', 'EVENT'] as const, u.villainFilter, 'ALL');
-    bpKind = pick(['all', ...ITEM_KINDS] as const, u.bpKind, 'all');
-    bpRarity = pick(['all', ...RARITIES] as const, u.bpRarity, 'all');
     const slot = Number(u.selectedDeckSlot);
     selectedDeckSlot = Number.isInteger(slot) && slot >= 0 && slot < 5 ? slot : 0;
   } catch { /* ignore corrupt value */ }
@@ -125,7 +126,7 @@ function cycleSeen(): boolean {
 function markCycleSeen(): void {
   try {
     localStorage.setItem(CYCLE_SEEN_KEY, '1');
-  } catch { /* ok if not remembered */ }
+  } catch { /* ignore */ }
 }
 
 function refreshDeck(): void {
@@ -255,7 +256,6 @@ function renderTaskbar(): string {
     ['world', `WORLD<span class="tab-count"> (${worldCrimes.length})</span>`],
     ['deck', 'DECK<span class="lbl-long"> & GEAR</span>'],
     ['shop', 'SHOP'],
-    ['backpack', 'BACKPACK'],
     ['codex', 'GUIDE &amp; ACHIEVEMENTS'],
   ];
   return `
@@ -330,19 +330,60 @@ function renderWorldView(): string {
   );
 }
 
+function renderArmoryGridHtml(): string {
+  const q = deckSearch.trim().toLowerCase();
+  const filteredCards = CARD_CATALOG.filter((c) => {
+    const tabMatch = deckSubTab === 'rare' || deckSubTab === 'cosmic' ? c.rarity === deckSubTab : c.rarity === 'regular' && c.element === deckSubTab;
+    if (!tabMatch) return false;
+    if (deckRoleFilter !== 'all' && cardRole(c) !== deckRoleFilter) return false;
+    if (q && !c.name.toLowerCase().includes(q) && !c.info.toLowerCase().includes(q) && !ELEMENTS[c.element].label.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (filteredCards.length === 0) {
+    return `<div class="codex-box crime-empty"><h3>No matching cards</h3><p class="muted">Clear the search or switch role filters to see all cards in this category.</p></div>`;
+  }
+
+  return `<div class="armory-grid">
+    ${filteredCards
+      .map((card) => {
+        const unlocked = isCardAvailable(progress, card);
+        const meta = ELEMENTS[card.element];
+        const inHand = equippedDeck.includes(card.id);
+        const inOther = inHand && equippedDeck[selectedDeckSlot] !== card.id;
+        const canSelect = unlocked && !inOther;
+        const metaText = !unlocked
+          ? `LOCKED · ${escapeHtml(card.dropSource ?? 'Shop Pack / Drop')}`
+          : inOther
+            ? 'ALREADY IN DECK (NO DUPLICATES)'
+            : card.isPassive
+              ? 'PASSIVE IN HAND'
+              : `RECHARGE: ${card.cooldown} TURN${card.cooldown > 1 ? 'S' : ''}`;
+        return `<button style="--el-color:${meta.color}" class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
+          data-rarity="${card.rarity}" data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
+          <div class="armory-top">
+            <span class="el-dot" style="--el-color:${meta.color}">${elementGlyphSvg(card.element, 18)}</span>
+            <span class="armory-name">${escapeHtml(card.name)}</span>
+            <span class="rarity-pill">${card.rarity}</span>
+          </div>
+          <div class="armory-desc">${escapeHtml(card.info)}</div>
+          <div class="armory-meta">${metaText}</div>
+        </button>`;
+      })
+      .join('')}
+  </div>`;
+}
+
 function renderDeckView(): string {
   const subTabs = [
-    { id: 'fire', label: 'FIRE' },
-    { id: 'ice', label: 'ICE' },
-    { id: 'muscle', label: 'MUSCLE' },
-    { id: 'lightning', label: 'LIGHTNING' },
-    { id: 'rare', label: 'RARE (9)' },
-    { id: 'cosmic', label: 'COSMIC (5)' },
+    { id: 'plasma', label: 'PLASMA (50)' },
+    { id: 'gale', label: 'GALE (50)' },
+    { id: 'alloy', label: 'ALLOY (50)' },
+    { id: 'sonic', label: 'SONIC (50)' },
+    { id: 'cosmic', label: 'COSMIC (50)' },
+    { id: 'rare', label: 'RARE (100)' },
     { id: 'gear', label: `GEAR (${progress.unlockedGear.length})` },
   ];
-  const filteredCards = CARD_CATALOG.filter((c) =>
-    deckSubTab === 'rare' || deckSubTab === 'cosmic' ? c.rarity === deckSubTab : c.rarity === 'regular' && c.element === deckSubTab,
-  );
   const focus = getCardById(equippedDeck[selectedDeckSlot]);
   const focusMeta = ELEMENTS[focus.element];
   const focusRecharge = focus.isPassive ? 'PASSIVE' : `RECHARGE: ${focus.cooldown} TURN${focus.cooldown > 1 ? 'S' : ''}`;
@@ -367,43 +408,18 @@ function renderDeckView(): string {
             .join('')}
         </div>`;
 
-  const armoryPanel = `<div class="armory-grid">
-    ${filteredCards
-      .map((card) => {
-        const unlocked = isCardAvailable(progress, card);
-        const meta = ELEMENTS[card.element];
-        const inHand = equippedDeck.includes(card.id);
-        const inOther = inHand && equippedDeck[selectedDeckSlot] !== card.id;
-        const canSelect = unlocked && !inOther;
-        const metaText = !unlocked
-          ? `${card.rarity === 'rare' ? 'NONE LEFT' : 'LOCKED'} · Drop: ${escapeHtml(card.dropSource ?? 'Shop')}`
-          : inOther
-            ? 'ALREADY IN DECK (NO DUPLICATES)'
-            : card.rarity === 'rare'
-              ? `ONE-USE · ${formatCount(ownedCopies(progress, card.id))} LEFT`
-              : card.isPassive
-                ? 'PASSIVE IN HAND'
-                : `RECHARGE: ${card.cooldown} TURN${card.cooldown > 1 ? 'S' : ''}`;
-        return `<button style="--el-color:${meta.color}" class="armory-card ${canSelect ? '' : 'locked'} ${inHand ? 'in-deck' : ''}"
-          data-rarity="${card.rarity}" data-armory-card="${card.id}" ${canSelect ? '' : 'disabled'}>
-          <div class="armory-top">
-            <span class="el-dot" style="--el-color:${meta.color}">${elementGlyphSvg(card.element, 18)}</span>
-            <span class="armory-name">${escapeHtml(card.name)}</span>
-            <span class="rarity-pill">${card.rarity}</span>
-          </div>
-          <div class="armory-desc">${escapeHtml(card.info)}</div>
-          <div class="armory-meta">${metaText}</div>
-        </button>`;
-      })
-      .join('')}
-  </div>`;
+  const filtersHtml = deckSubTab === 'gear' ? '' : `
+    <div class="armory-filters">
+      <input class="deck-search" id="deck-search" type="search" value="${escapeHtml(deckSearch)}" placeholder="Search ${deckSubTab} cards..." aria-label="Search cards in category" />
+      ${tabPicker('deckRole', 'ROLE', ROLE_FILTERS, deckRoleFilter, 'data-deck-role')}
+    </div>`;
 
   return viewShell(`
     <div class="section-bar">
       <div>
-        <h2>5-CARD HAND & GEAR</h2>
-        <p class="muted">Tap a slot, then pick a card. Rare cards are one-use: a fight uses up each rare card in your hand.</p>
-        <details class="deck-cycle"><summary>Element cycle: what beats what</summary>${renderCycleWheel()}</details>
+        <h2>5-CARD HAND &amp; GEAR</h2>
+        <p class="muted">Tap or drag to equip any of the 350 cards. Rare &amp; Cosmic unlock permanently.</p>
+        <details class="deck-cycle"><summary>Style cycle: what beats what</summary>${renderCycleWheel()}</details>
       </div>
     </div>
     <div class="deck-layout">
@@ -430,56 +446,34 @@ function renderDeckView(): string {
           </div>
           <h3 class="hf-name">${escapeHtml(focus.name)}</h3>
           <p class="hf-info">${escapeHtml(focus.info)}</p>
-          <div class="hf-foot"><span class="hf-tag">${focus.rarity === 'rare' ? 'RARE · ONE USE' : focus.rarity === 'cosmic' ? 'COSMIC' : 'REGULAR'}</span><span>${focusRecharge}</span></div>
+          <div class="hf-foot"><span class="hf-tag">${focus.rarity.toUpperCase()}</span><span>${focusRecharge}</span></div>
         </div>
       </div>
       <div class="armory-panel">
         ${tabPicker('deck', 'CATEGORY', subTabs, deckSubTab, 'data-deck-tab')}
-        ${deckSubTab === 'gear' ? gearPanel : armoryPanel}
+        ${filtersHtml}
+        <div id="armory-grid-wrap">${deckSubTab === 'gear' ? gearPanel : renderArmoryGridHtml()}</div>
       </div>
     </div>`);
 }
 
-function renderBackpackView(): string {
-  const owned = uniqueOwned(progress);
-  const count = (id: string) => progress.backpack[id] ?? 0;
-  const slots = ITEM_KINDS.map((kind) => {
-    const item = progress.equipped[kind] ? getItemById(progress.equipped[kind]!) : undefined;
-    return `<div class="bp-slot${item ? ' filled' : ''}">
-      <span class="bp-slot-kind">${KIND_LABEL[kind]}</span>
-      <span class="bp-slot-name">${item ? escapeHtml(item.name) : 'Empty'}</span>
-    </div>`;
-  }).join('');
-  const sorted = [...filterItems(ITEM_CATALOG, bpKind, bpRarity)].sort((a, b) => Number(count(b.id) > 0) - Number(count(a.id) > 0));
-
-  return viewShell(`
-    <div class="section-bar">
-      <h2>BACKPACK</h2>
-      <span class="stamp bp-progress">${owned}/${ITEM_CATALOG.length} COLLECTED</span>
-    </div>
-    ${bpNotice ? `<div class="codex-box"><strong>${escapeHtml(bpNotice)}</strong></div>` : ''}
-    <div class="bp-slots" aria-label="Equipped items">${slots}</div>
-    ${owned === 0 ? '<div class="crime-empty bp-empty"><h3>Your backpack is empty</h3><p class="muted">Win battles to collect items. Villains drop hair, masks, suits, capes, weapons and badges.</p></div>' : ''}
-    <div class="bp-filters">
-      ${tabPicker('bpKind', 'TYPE', (['all', ...ITEM_KINDS] as const).map((k) => ({ id: k, label: k === 'all' ? 'ALL' : KIND_LABEL[k] })), bpKind, 'data-bp-kind')}
-      ${tabPicker('bpRarity', 'RARITY', (['all', ...RARITIES] as const).map((r) => ({ id: r, label: r === 'all' ? 'ALL' : RARITY_LABEL[r] })), bpRarity, 'data-bp-rarity')}
-    </div>
-    <div class="bp-grid">${sorted.map((item) => renderItemCard(item, { count: count(item.id), equipped: progress.equipped[item.kind] === item.id })).join('')}</div>`);
-}
-
 function renderShopView(): string {
-  const packs: [string, string, string, number][] = [
-    ['crime_wave', 'Crime Wave', 'Calls 4 random villains into your world.', 500],
-    ['henchman', 'Henchman', 'Spawns 1 random villain in your world.', 150],
-    ['crime_wave_pack', 'Crime Wave Pack', 'Includes 1 Crime Wave, 1 Henchman, and 1 random Rare (one-use) or new Cosmic card.', 5000],
+  const unownedRare = CARD_CATALOG.filter((c) => c.rarity === 'rare' && !progress.unlockedCards.includes(c.id)).length;
+  const unownedCosmic = CARD_CATALOG.filter((c) => c.rarity === 'cosmic' && !progress.unlockedCards.includes(c.id)).length;
+  const packs: [string, string, string, number, boolean][] = [
+    ['crime_wave', 'Crime Wave', 'Calls 4 random villains into your world.', 500, false],
+    ['henchman', 'Henchman', 'Spawns 1 random villain in your world.', 150, false],
+    ['rare_pack', 'Rare Card Pack', `Unlocks 1 random unowned Rare card permanently (${unownedRare} left).`, 300, unownedRare === 0],
+    ['cosmic_pack', 'Cosmic Card Pack', `Unlocks 1 random unowned Cosmic card permanently (${unownedCosmic} left).`, 600, unownedCosmic === 0],
+    ['crime_wave_pack', 'Crime Wave Pack', 'Includes 1 Crime Wave, 1 Henchman, +1 Rare and +1 Cosmic unlock.', 2500, false],
   ];
   const grid =
     shopSubTab === 'items'
       ? `${packs
           .map(
-            ([id, name, desc, cost]) => `<div class="shop-item">
+            ([id, name, desc, cost, maxed]) => `<div class="shop-item">
               <div><h3>${name}</h3><p class="muted">${desc}</p></div>
-              <button class="btn btn-primary btn-sm" data-buy="${id}" ${progress.gems < cost ? 'disabled' : ''}>BUY — ${formatCount(cost)} GEMS</button>
+              <button class="btn btn-primary btn-sm" data-buy="${id}" ${maxed || progress.gems < cost ? 'disabled' : ''}>${maxed ? 'ALL OWNED' : `BUY - ${formatCount(cost)} GEMS`}</button>
             </div>`,
           )
           .join('')}
@@ -487,7 +481,7 @@ function renderShopView(): string {
           (item) => `<div class="shop-item">
             <div><h3>${escapeHtml(item.name)}</h3><p class="muted">${escapeHtml(item.description)}</p></div>
             <button class="btn btn-sm" data-buy-summon="${item.id}" ${progress.gems < item.costGems ? 'disabled' : ''}>
-              BUY — ${item.costGems} GEMS (OWNED: ${formatCount(progress.eventSummons[item.id] ?? 0)})
+              BUY - ${item.costGems} GEMS (OWNED: ${formatCount(progress.eventSummons[item.id] ?? 0)})
             </button>
           </div>`,
         ).join('')}`
@@ -496,7 +490,7 @@ function renderShopView(): string {
           return `<div class="shop-item">
             <div><h3>${escapeHtml(g.name)}</h3><p class="muted">${escapeHtml(g.description)}</p></div>
             <button class="btn btn-sm ${owned ? '' : 'btn-primary'}" data-buy-gear="${g.id}" ${owned || progress.gems < g.costGems ? 'disabled' : ''}>
-              ${owned ? 'OWNED' : `BUY — ${g.costGems} GEMS`}
+              ${owned ? 'OWNED' : `BUY - ${g.costGems} GEMS`}
             </button>
           </div>`;
         }).join('');
@@ -537,23 +531,23 @@ function renderCodexView(): string {
     codexSubTab === 'rules'
       ? `<div class="codex-grid">
           <div class="codex-box">
-            <h3>Element Counter Cycle</h3>
+            <h3>Style Counter Cycle</h3>
             ${renderCycleWheel()}
             <ul class="codex-list">
-              <li><strong style="color:${ELEMENTS.ice.color}">ICE</strong> beats <strong>FIRE</strong> (cancels Fire)</li>
-              <li><strong style="color:${ELEMENTS.fire.color}">FIRE</strong> beats <strong>MUSCLE</strong> (cancels Muscle)</li>
-              <li><strong style="color:${ELEMENTS.muscle.color}">MUSCLE</strong> beats <strong>LIGHTNING</strong> (cancels Lightning)</li>
-              <li><strong style="color:${ELEMENTS.lightning.color}">LIGHTNING</strong> beats <strong>ICE</strong> (cancels Ice)</li>
-              <li><strong style="color:${ELEMENTS.cosmic.color}">COSMIC</strong> cards are passive in hand</li>
+              <li><strong style="color:${ELEMENTS.gale.color}">GALE</strong> beats <strong>PLASMA</strong> (cancels Plasma)</li>
+              <li><strong style="color:${ELEMENTS.plasma.color}">PLASMA</strong> beats <strong>ALLOY</strong> (cancels Alloy)</li>
+              <li><strong style="color:${ELEMENTS.alloy.color}">ALLOY</strong> beats <strong>SONIC</strong> (cancels Sonic)</li>
+              <li><strong style="color:${ELEMENTS.sonic.color}">SONIC</strong> beats <strong>GALE</strong> (cancels Gale)</li>
+              <li><strong style="color:${ELEMENTS.cosmic.color}">COSMIC</strong> has 50 cards (25 active neutral strikes + 25 passives in hand)</li>
             </ul>
           </div>
           <div class="codex-box">
-            <h3>Key Battle Rules & Exceptions</h3>
+            <h3>Key Battle Mechanics (350 Cards)</h3>
             <ul class="codex-list">
-              <li>Card <strong>INFO</strong> is hidden during battle—check cards in Deck first.</li>
-              <li>Played cards are disabled for 1 turn (2 turns for Super Speed & Megawatt Pulse).</li>
-              <li><strong>Frozen Mirror</strong> reflects Fire back; <strong>Overheat</strong> protects Fire from Ice.</li>
-              <li><strong>Ice Barrier</strong> blocks next hit except Lightning; <strong>Pineapple Spear</strong> deals 1 dmg even if countered.</li>
+              <li><strong>Armor &amp; Barriers:</strong> Armor absorbs incoming damage before Life; Barriers block one whole hit unless pierced.</li>
+              <li><strong>Drones:</strong> Active Drones deal 1 damage per turn and absorb 1 incoming hit each.</li>
+              <li><strong>Traps, Bombs &amp; Seals:</strong> Timed bombs detonate after N turns; repeating-style traps and 3-4 Doom marks punish slow play.</li>
+              <li><strong>100 Rare Cards:</strong> Permanent upgrades across all 5 styles unlocked from Boss drops and Shop packs.</li>
             </ul>
           </div>
         </div>`
@@ -571,14 +565,14 @@ function renderCodexView(): string {
               )
               .join('')}
           </div>`
-        : `${achSection('Achievements', BASE_ACHIEVEMENTS)}${achSection('Collection', COLLECTION_ACHIEVEMENTS)}`;
+        : achSection('Achievements', ACHIEVEMENTS);
 
   return viewShell(`
     <div class="section-bar">
       <h2>CRIMEFIGHTING GUIDE</h2>
       <div class="sub-tabs">
         <button class="sub-tab ${codexSubTab === 'rules' ? 'active' : ''}" data-codex-tab="rules">RULES</button>
-        <button class="sub-tab ${codexSubTab === 'villains' ? 'active' : ''}" data-codex-tab="villains">VILLAINS (19)</button>
+        <button class="sub-tab ${codexSubTab === 'villains' ? 'active' : ''}" data-codex-tab="villains">VILLAINS (${VILLAIN_CATALOG.length})</button>
         <button class="sub-tab ${codexSubTab === 'trophies' ? 'active' : ''}" data-codex-tab="trophies">ACHIEVEMENTS (${progress.achievements.length}/${ACHIEVEMENTS.length})</button>
       </div>
     </div>
@@ -613,13 +607,11 @@ function renderSummaryModal(): string {
             s.outcome === 'victory'
               ? `<div><strong>XP Gained:</strong> +${formatCount(s.xpGained)} XP</div>
                  <div><strong>Gems Gained:</strong> +${formatCount(s.gemsGained)} Gems</div>
-                 <div><strong>Drops:</strong> ${s.drops.length > 0 ? s.drops.map(escapeHtml).join(', ') : 'None'}</div>
-                 ${s.itemDrops.length > 0 ? `<div class="summary-items"><strong>Items:</strong>${renderItemDropList(s.itemDrops)}</div>` : ''}
+                 <div><strong>Unlocks &amp; Drops:</strong> ${s.drops.length > 0 ? s.drops.map(escapeHtml).join(', ') : 'None'}</div>
                  ${s.newAchievements.length > 0 ? `<div><strong>New Achievements:</strong> ${s.newAchievements.map(escapeHtml).join(', ')}</div>` : ''}`
               : '<div>Your Hero reached 0 Life or fled the fight. Adjust your 5-card hand or gear and try again!</div>'
           }
         </div>
-        ${s.usedUpCards.length > 0 ? `<p class="muted used-up"><strong>Used up:</strong> ${s.usedUpCards.map((id) => escapeHtml(getCardById(id).name)).join(', ')} (rare cards are one-use)</p>` : ''}
         <div class="action-row"><button class="btn btn-primary" id="btn-finish-battle">RETURN TO WORLD</button></div>
       </div>
     </div>`;
@@ -648,7 +640,7 @@ function renderBattleView(): string {
       ${
         battleDrawerOpen
           ? `<div class="gt-dialog battle-drawer">
-              <div class="drawer-wheel"><strong>ELEMENT CYCLE</strong>${renderCycleWheel()}</div>
+              <div class="drawer-wheel"><strong>STYLE CYCLE</strong>${renderCycleWheel()}</div>
               <div class="log-box">${battle.log.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}</div>
             </div>`
           : ''
@@ -656,7 +648,7 @@ function renderBattleView(): string {
       <section class="gt-dialog battle-hand-wrap">
         <div class="battle-notice">
           <span class="turn-prompt">${battle.phase === 'fighting' ? `YOUR TURN · TURN ${battle.turn}` : ''}</span>
-          <span class="battle-hint">PICK A CARD (KEYS 1–5) · HOLD A CARD FOR INFO</span>
+          <span class="battle-hint">PICK A CARD (KEYS 1-5) · HOLD A CARD FOR INFO</span>
           ${!canPlayAny && battle.phase === 'fighting' ? '<button class="btn btn-primary btn-sm" id="btn-pass-turn">PASS TURN (NO PLAYABLE CARDS)</button>' : ''}
         </div>
         <div class="card-info" id="card-info" role="status" hidden></div>
@@ -689,9 +681,9 @@ function renderBattleView(): string {
       showCycleIntro && !battle.summary
         ? `<div class="modal-backdrop">
             <div class="gt-dialog modal-card cycle-intro" role="dialog" aria-modal="true" aria-labelledby="cycle-title">
-              <h2 id="cycle-title">WIN THE ELEMENT FIGHT</h2>
+              <h2 id="cycle-title">WIN THE STYLE FIGHT</h2>
               ${renderCycleWheel()}
-              <p class="muted">An arrow points at the element it beats. Play the winner and your hit lands while theirs is cancelled. Same element clashes. Open LOG to see this again.</p>
+              <p class="muted">Arrows point at what each style beats. Cosmic strikes never lose by style. Open LOG to see this again.</p>
               <button class="btn btn-primary" id="btn-cycle-ok">GOT IT</button>
             </div>
           </div>`
@@ -736,6 +728,41 @@ function tabPicker(group: string, title: string, options: { id: string; label: s
   </div>`;
 }
 
+function wireArmoryCards(): void {
+  const on = (sel: string, fn: (el: HTMLElement) => void) =>
+    document.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => fn(el)));
+  on('[data-armory-card]', (el) => {
+    const id = el.dataset.armoryCard;
+    if (suppressNextClick || !id || equippedDeck.some((cid, idx) => cid === id && idx !== selectedDeckSlot)) return;
+    equippedDeck[selectedDeckSlot] = id;
+    saveEquippedDeck(equippedDeck);
+    selectedDeckSlot = (selectedDeckSlot + 1) % 5;
+    renderApp();
+  });
+  const slotEls = Array.from(document.querySelectorAll<HTMLElement>('[data-slot]'));
+  const onDragEnd = () => {
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 40);
+  };
+  document.querySelectorAll<HTMLElement>('[data-armory-card]').forEach((el) => {
+    const cardId = el.dataset.armoryCard;
+    if (!cardId) return;
+    const card = getCardById(cardId);
+    attachPointerDrag({
+      element: el, ghostTitle: card.name, ghostMeta: `${ELEMENTS[card.element].label} · ${card.rarity.toUpperCase()}`,
+      targets: slotEls, payload: { type: 'armory' as const, cardId }, onDragEnd,
+      onDrop: (targetSlot, payload) => {
+        const toIdx = Number(targetSlot.dataset.slot ?? -1);
+        if (toIdx < 0 || toIdx > 4 || equippedDeck.some((cid, idx) => cid === payload.cardId && idx !== toIdx)) return;
+        equippedDeck[toIdx] = payload.cardId;
+        selectedDeckSlot = toIdx;
+        saveEquippedDeck(equippedDeck);
+        renderApp();
+      },
+    });
+  });
+}
+
 function wireEvents(): void {
   const on = (sel: string, fn: (el: HTMLElement) => void) =>
     document.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => fn(el)));
@@ -746,11 +773,9 @@ function wireEvents(): void {
     if (!target) return;
     currentView = target;
     shopNotice = '';
-    bpNotice = '';
     renderApp();
   });
 
-  // Closing: play a short collapse first, then let the real click through.
   const closeThen = (el: HTMLElement) => (ev: Event) => {
     const picker = el.closest<HTMLElement>('.tab-picker');
     if (!picker?.classList.contains('open') || el.dataset.closeDone === '1') {
@@ -775,16 +800,18 @@ function wireEvents(): void {
     if (openPickers.has(g)) document.querySelector<HTMLElement>('.tab-picker.open .picker-list')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 
-  const afterBackpackChange = () => {
-    const unlocked = unlockCollectionAchievements(progress);
-    bpNotice = unlocked.length > 0 ? `Achievement unlocked: ${unlocked.map((a) => a.name).join(', ')}` : '';
-    saveAndRender();
-  };
-  on('[data-bp-kind]', (el) => { bpKind = (el.dataset.bpKind as ItemKind | 'all') ?? 'all'; renderApp(); });
-  on('[data-bp-rarity]', (el) => { bpRarity = (el.dataset.bpRarity as Rarity | 'all') ?? 'all'; renderApp(); });
-  on('[data-equip]', (el) => { if (equipItem(progress, el.dataset.equip ?? '')) afterBackpackChange(); });
-  on('[data-unequip]', (el) => { unequipItem(progress, el.dataset.unequip as ItemKind); afterBackpackChange(); });
-  on('[data-deck-tab]', (el) => { deckSubTab = (el.dataset.deckTab as DeckSubTab) ?? 'fire'; renderApp(); });
+  on('[data-deck-tab]', (el) => { deckSubTab = (el.dataset.deckTab as DeckSubTab) ?? 'plasma'; renderApp(); });
+  on('[data-deck-role]', (el) => { deckRoleFilter = (el.dataset.deckRole as DeckRoleFilter) ?? 'all'; renderApp(); });
+  const searchEl = document.querySelector<HTMLInputElement>('#deck-search');
+  searchEl?.addEventListener('input', () => {
+    deckSearch = searchEl.value;
+    const wrap = document.querySelector<HTMLElement>('#armory-grid-wrap');
+    if (wrap) {
+      wrap.innerHTML = renderArmoryGridHtml();
+      wireArmoryCards();
+    }
+  });
+
   on('[data-shop-tab]', (el) => { shopSubTab = (el.dataset.shopTab as ShopSubTab) ?? 'items'; renderApp(); });
   on('[data-codex-tab]', (el) => { codexSubTab = (el.dataset.codexTab as CodexSubTab) ?? 'rules'; renderApp(); });
   on('[data-v-filter]', (el) => { villainFilter = (el.dataset.vFilter as VillainFilter) ?? 'ALL'; renderApp(); });
@@ -807,17 +834,17 @@ function wireEvents(): void {
   });
 
   on('[data-slot]', (el) => { if (!suppressNextClick) { selectedDeckSlot = Number(el.dataset.slot ?? 0); renderApp(); } });
-  on('[data-armory-card]', (el) => {
-    const id = el.dataset.armoryCard;
-    if (suppressNextClick || !id || equippedDeck.some((cid, idx) => cid === id && idx !== selectedDeckSlot)) return;
-    equippedDeck[selectedDeckSlot] = id;
-    saveEquippedDeck(equippedDeck);
-    selectedDeckSlot = (selectedDeckSlot + 1) % 5;
-    renderApp();
-  });
+  wireArmoryCards();
 
   on('[data-buy]', (el) => {
     const what = el.dataset.buy;
+    const draw = (rarity: 'rare' | 'cosmic') => {
+      const pool = CARD_CATALOG.filter((c) => c.rarity === rarity && !progress.unlockedCards.includes(c.id));
+      if (pool.length === 0) return null;
+      const card = rng.pick(pool);
+      unlockCard(progress, card.id);
+      return card.name;
+    };
     if (what === 'crime_wave' && progress.gems >= 500) {
       progress.gems -= 500;
       progress.crimeWaves += 1;
@@ -826,14 +853,24 @@ function wireEvents(): void {
       progress.gems -= 150;
       progress.henchmen += 1;
       shopNotice = 'Purchased Henchman! Use it in the WORLD tab.';
-    } else if (what === 'crime_wave_pack' && progress.gems >= 5000) {
-      progress.gems -= 5000;
+    } else if (what === 'rare_pack' && progress.gems >= 300) {
+      const name = draw('rare');
+      if (name) {
+        progress.gems -= 300;
+        shopNotice = `Unlocked Rare card: ${name}!`;
+      }
+    } else if (what === 'cosmic_pack' && progress.gems >= 600) {
+      const name = draw('cosmic');
+      if (name) {
+        progress.gems -= 600;
+        shopNotice = `Unlocked Cosmic card: ${name}!`;
+      }
+    } else if (what === 'crime_wave_pack' && progress.gems >= 2500) {
+      progress.gems -= 2500;
       progress.crimeWaves += 1;
       progress.henchmen += 1;
-      const reward = rng.pick(CARD_CATALOG.filter((c) => c.rarity === 'rare' || (c.rarity === 'cosmic' && !progress.unlockedCards.includes(c.id))));
-      if (reward.rarity === 'rare') addRareCopy(progress, reward.id);
-      else progress.unlockedCards.push(reward.id);
-      shopNotice = `Crime Wave Pack opened! +1 Crime Wave, +1 Henchman, and ${reward.name}${reward.rarity === 'rare' ? ' (one-use)' : ''}!`;
+      const unlocks = [draw('rare'), draw('cosmic')].filter(Boolean);
+      shopNotice = `Crime Wave Pack opened! +1 Crime Wave, +1 Henchman${unlocks.length ? `, unlocked ${unlocks.join(' & ')}` : ''}!`;
     }
     saveAndRender();
   });
@@ -857,7 +894,7 @@ function wireEvents(): void {
   });
 
   onId('#btn-toggle-drawer', () => { battleDrawerOpen = !battleDrawerOpen; renderApp(); });
-  onId('#btn-flee', () => { if (battle) { fleeBattle(battle, progress); saveAndRender(); } });
+  onId('#btn-flee', () => { if (battle) { fleeBattle(battle); saveAndRender(); } });
   onId('#btn-cycle-ok', () => { showCycleIntro = false; markCycleSeen(); renderApp(); });
   onId('#btn-pass-turn', () => commitTurn(-1));
   wireCardInfoHold();
@@ -928,7 +965,6 @@ const VIEW_RENDERERS: Record<Exclude<GameView, 'battle'>, () => string> = {
   world: renderWorldView,
   deck: renderDeckView,
   shop: renderShopView,
-  backpack: renderBackpackView,
   codex: renderCodexView,
 };
 
@@ -986,37 +1022,21 @@ function wireDragAndDrop(): void {
 
   if (currentView === 'deck') {
     const slotEls = Array.from(document.querySelectorAll<HTMLElement>('[data-slot]'));
-    const handleDeckDrop = (targetSlot: HTMLElement, payload: { type: 'armory'; cardId: string } | { type: 'slot'; fromIdx: number }) => {
-      const toIdx = Number(targetSlot.dataset.slot ?? -1);
-      if (toIdx < 0 || toIdx > 4) return;
-      if (payload.type === 'armory') {
-        if (equippedDeck.some((cid, idx) => cid === payload.cardId && idx !== toIdx)) return;
-        equippedDeck[toIdx] = payload.cardId;
-      } else if (payload.fromIdx !== toIdx) {
-        [equippedDeck[toIdx], equippedDeck[payload.fromIdx]] = [equippedDeck[payload.fromIdx], equippedDeck[toIdx]];
-      }
-      selectedDeckSlot = toIdx;
-      saveEquippedDeck(equippedDeck);
-      renderApp();
-    };
-
-    document.querySelectorAll<HTMLElement>('[data-armory-card]').forEach((el) => {
-      const cardId = el.dataset.armoryCard;
-      if (!cardId) return;
-      const card = getCardById(cardId);
-      attachPointerDrag({
-        element: el, ghostTitle: card.name, ghostMeta: `${ELEMENTS[card.element].label} · ${card.rarity.toUpperCase()}`,
-        targets: slotEls, payload: { type: 'armory', cardId }, onDragEnd, onDrop: handleDeckDrop,
-      });
-    });
-
     slotEls.forEach((el) => {
       const idx = Number(el.dataset.slot ?? -1);
       if (idx < 0 || idx > 4) return;
       const card = getCardById(equippedDeck[idx]);
       attachPointerDrag({
         element: el, ghostTitle: card.name, ghostMeta: `${ELEMENTS[card.element].label} · SLOT ${idx + 1}`,
-        targets: slotEls, payload: { type: 'slot', fromIdx: idx }, onDragEnd, onDrop: handleDeckDrop,
+        targets: slotEls, payload: { fromIdx: idx }, onDragEnd,
+        onDrop: (targetSlot, payload) => {
+          const toIdx = Number(targetSlot.dataset.slot ?? -1);
+          if (toIdx < 0 || toIdx > 4 || payload.fromIdx === toIdx) return;
+          [equippedDeck[toIdx], equippedDeck[payload.fromIdx]] = [equippedDeck[payload.fromIdx], equippedDeck[toIdx]];
+          selectedDeckSlot = toIdx;
+          saveEquippedDeck(equippedDeck);
+          renderApp();
+        },
       });
     });
   }
@@ -1037,6 +1057,12 @@ function wireDragAndDrop(): void {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && showCycleIntro) {
+    showCycleIntro = false;
+    markCycleSeen();
+    renderApp();
+    return;
+  }
   if (currentView !== 'battle' || !battle || battle.phase !== 'fighting' || showCycleIntro) return;
   const idx = Number(e.key) - 1;
   if (idx >= 0 && idx <= 4 && isSlotPlayable(battle.player, battle.villain, idx).playable) commitTurn(idx);
@@ -1071,7 +1097,7 @@ function loop(ts: number): void {
 
   if (currentView === 'battle' && battle && canvasCtx) {
     stepBattleAnimations(battle, dt);
-    renderBattleCanvas(canvasCtx, battle, viewW, viewH, heroLookFromEquipped(progress.equipped));
+    renderBattleCanvas(canvasCtx, battle, viewW, viewH);
   }
   requestAnimationFrame(loop);
 }

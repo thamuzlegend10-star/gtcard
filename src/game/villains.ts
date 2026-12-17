@@ -11,7 +11,6 @@ export interface VillainTemplate {
   xpReward: number;
   hand: [string, string, string, string, string] | 'random5';
   rareDropCardId?: string;
-  exclusiveCosmetics?: string[];
   summonItemName?: string;
   eventWeek?: string;
   strategyHint: string;
@@ -19,16 +18,15 @@ export interface VillainTemplate {
 }
 
 export const VILLAIN_CATALOG: VillainTemplate[] = [
-  // REGULAR VILLAINS — 8 Life, 100 XP
+  // REGULAR VILLAINS (8 Life, 100 XP)
   {
     id: 'the_firebug',
     name: 'The Firebug',
     tier: 'VILLAIN',
     maxHp: 8,
     xpReward: 100,
-    hand: ['heat_vision', 'incinerate', 'flame_on', 'liquify', 'overheat'],
-    exclusiveCosmetics: ['Fire Punk Hair'],
-    strategyHint: 'All Fire hand. Alternate Frozen Mirror and Ice Shards.',
+    hand: ['plasma_beam', 'solar_melt', 'flare_shield', 'vaporize_slot', 'thermal_surge'],
+    strategyHint: 'All Plasma hand. Alternate Tempest Mirror and Wind Slash.',
     accentColor: '#e5484d',
   },
   {
@@ -37,9 +35,8 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'VILLAIN',
     maxHp: 8,
     xpReward: 100,
-    hand: ['ice_shards', 'frost_breath', 'ice_barrier', 'puddle', 'frozen_mirror'],
-    exclusiveCosmetics: ['Bubblicious Hair'],
-    strategyHint: 'All Ice hand. Alternate Thunderstorm and Shocking Fist.',
+    hand: ['wind_slash', 'shear_gust', 'cyclone_barrier', 'storm_trap', 'tempest_mirror'],
+    strategyHint: 'All Gale hand. Alternate Resonance Storm and Sonic Pulse.',
     accentColor: '#1098ad',
   },
   {
@@ -48,8 +45,8 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'VILLAIN',
     maxHp: 8,
     xpReward: 100,
-    hand: ['super_strength', 'super_speed', 'enrage', 'crush', 'regeneration'],
-    strategyHint: 'All Muscle hand. Alternate Overheat and Incinerate.',
+    hand: ['alloy_punch', 'armor_lock', 'steel_guard', 'sonic_crusher', 'nano_repair'],
+    strategyHint: 'All Alloy hand. Alternate Thermal Surge and Solar Melt.',
     accentColor: '#2f9e44',
   },
   {
@@ -58,20 +55,21 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'VILLAIN',
     maxHp: 8,
     xpReward: 100,
-    hand: ['shocking_fist', 'thunderstorm', 'overcharge', 'megawatt_pulse', 'resuscitate'],
-    strategyHint: 'All Lightning hand. Alternate Enrage and Crush.',
+    hand: ['sonic_pulse', 'resonance_storm', 'amped_pitch', 'boomwave', 'chime_revive'],
+    strategyHint: 'All Sonic hand. Alternate Spike Plate and Shield Slam.',
     accentColor: '#f59f00',
   },
 
-  // MASTERMIND VILLAINS — 10 Life, 200 XP
+  // MASTERMIND VILLAINS (10 Life, 200 XP)
   {
     id: 'generic_thug_17',
     name: 'Generic Thug #17',
     tier: 'MASTERMIND',
     maxHp: 10,
     xpReward: 200,
-    hand: ['super_strength', 'super_strength', 'enrage', 'puddle', 'frozen_mirror'],
-    strategyHint: 'Muscle-heavy with Puddle & Frozen Mirror. Alternate Incinerate and Flame On!',
+    hand: ['alloy_punch', 'steel_guard', 'spike_plate', 'storm_trap', 'tempest_mirror'],
+    rareDropCardId: 'kinetic_bulldozer',
+    strategyHint: 'Alloy-heavy with Gale traps. Bring Plasma sustain and Afterburn.',
     accentColor: '#37b24d',
   },
   {
@@ -80,8 +78,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'MASTERMIND',
     maxHp: 10,
     xpReward: 200,
-    hand: ['incinerate', 'liquify', 'super_speed', 'enrage', 'regeneration'],
-    strategyHint: 'Muscle + Fire mix. Alternate Incinerate and Flame On!',
+    hand: ['solar_melt', 'vaporize_slot', 'piston_double', 'armor_lock', 'nano_repair'],
+    rareDropCardId: 'omega_colossus',
+    strategyHint: 'Alloy + Plasma mix. Gale barriers and Cyclone Mirror work great.',
     accentColor: '#d9480f',
   },
   {
@@ -90,9 +89,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'MASTERMIND',
     maxHp: 10,
     xpReward: 200,
-    hand: ['incinerate', 'incinerate', 'overcharge', 'megawatt_pulse', 'megawatt_pulse'],
-    exclusiveCosmetics: ['Fire Punk Hair'],
-    strategyHint: 'Dual Incinerate + Dual Megawatt Pulse. Alternate Crush and Regeneration.',
+    hand: ['solar_melt', 'ember_barrage', 'amped_pitch', 'boomwave', 'boomwave'],
+    rareDropCardId: 'infernal_volley',
+    strategyHint: 'Dual Solar Melt + Boomwave. Alternate Alloy Guard and Gale.',
     accentColor: '#f08c00',
   },
   {
@@ -101,12 +100,13 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'MASTERMIND',
     maxHp: 10,
     xpReward: 200,
-    hand: ['ice_shards', 'frost_breath', 'ice_barrier', 'thunderstorm', 'megawatt_pulse'],
-    strategyHint: 'Ice + Storm. Start with Overcharge, then alternate Shocking Fist and Thunderstorm.',
+    hand: ['wind_slash', 'shear_gust', 'cyclone_barrier', 'resonance_storm', 'boomwave'],
+    rareDropCardId: 'tempest_twinblade',
+    strategyHint: 'Gale + Sonic storm. Lead with Amped Pitch and Sonic multi-hits.',
     accentColor: '#1c7ed6',
   },
 
-  // SUPERVILLAINS — 500 XP
+  // SUPERVILLAINS (500 XP)
   {
     id: 'ms_terry',
     name: 'Ms. Terry',
@@ -114,8 +114,8 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     maxHp: 14,
     xpReward: 500,
     hand: 'random5',
-    exclusiveCosmetics: ['Anubis Mask', 'Blanket Cape'],
-    strategyHint: 'Five random cards! Bring Super Speed and all 4 elements to counter her.',
+    rareDropCardId: 'quantum_mimic',
+    strategyHint: 'Five random active cards! Bring Radar Ping and all 4 styles.',
     accentColor: '#6b8bef',
   },
   {
@@ -124,10 +124,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'SUPERVILLAIN',
     maxHp: 12,
     xpReward: 500,
-    hand: ['ice_shards', 'ice_barrier', 'g_virus', 'g_virus', 'shocking_fist'],
+    hand: ['wind_slash', 'cyclone_barrier', 'g_virus', 'g_virus', 'sonic_pulse'],
     rareDropCardId: 'g_virus',
-    exclusiveCosmetics: ['Blanket Cape'],
-    strategyHint: 'Summons zombies with dual g-Virus. Clear zombies fast with multi-hit or Fire/Muscle.',
+    strategyHint: 'Deploys armored g-Drones! Bring multi-hit or Plasma cards.',
     accentColor: '#20c997',
   },
   {
@@ -136,10 +135,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'SUPERVILLAIN',
     maxHp: 16,
     xpReward: 500,
-    hand: ['overheat', 'death_ray', 'frozen_mirror', 'enrage', 'megawatt_pulse'],
+    hand: ['thermal_surge', 'death_ray', 'tempest_mirror', 'steel_guard', 'boomwave'],
     rareDropCardId: 'death_ray',
-    exclusiveCosmetics: ["Rayman's Hoodie", 'Blanket Cape'],
-    strategyHint: 'Carries Death Ray (3 dmg). Frost Breath + Frozen Mirror shuts down his Fire bursts.',
+    strategyHint: 'Carries Death Ray (3 dmg). Shear Gust + Tempest Mirror shuts him down.',
     accentColor: '#c92a2a',
   },
   {
@@ -148,10 +146,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'SUPERVILLAIN',
     maxHp: 18,
     xpReward: 500,
-    hand: ['incinerate', 'flame_on', 'frost_breath', 'thunderstorm', 'duct_tape'],
+    hand: ['solar_melt', 'flare_shield', 'shear_gust', 'resonance_storm', 'duct_tape'],
     rareDropCardId: 'duct_tape',
-    exclusiveCosmetics: ["Rayman's Hoodie", 'Blanket Cape'],
-    strategyHint: 'Locks elements with Duct Tape. Crush + Regeneration works well.',
+    strategyHint: 'Locks styles with Duct Tape. Heavy Alloy armor & sustain helps.',
     accentColor: '#e67700',
   },
   {
@@ -160,10 +157,9 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'SUPERVILLAIN',
     maxHp: 18,
     xpReward: 500,
-    hand: ['incinerate', 'frozen_mirror', 'ban_hammer', 'crush', 'resuscitate'],
+    hand: ['solar_melt', 'tempest_mirror', 'ban_hammer', 'sonic_crusher', 'chime_revive'],
     rareDropCardId: 'ban_hammer',
-    exclusiveCosmetics: ["Loki's Scepter", 'Blanket Cape'],
-    strategyHint: '3 Ban Hammer hits = instant defeat! Alternate Frost Breath + Frozen Mirror, or Liquify Crush.',
+    strategyHint: '3 Ban Hammer warnings = defeat! Keep fast Plasma or Gale pressure.',
     accentColor: '#a61e4d',
   },
   {
@@ -172,26 +168,25 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'SUPERVILLAIN',
     maxHp: 15,
     xpReward: 500,
-    hand: ['liquify', 'alien_egg', 'regeneration', 'thunderstorm', 'star_burst'],
+    hand: ['vaporize_slot', 'alien_egg', 'nano_repair', 'resonance_storm', 'star_burst'],
     rareDropCardId: 'alien_egg',
-    exclusiveCosmetics: ['Blanket Cape'],
     eventWeek: 'Geiger Day',
     summonItemName: 'Geiger Counter',
-    strategyHint: 'Avoid repeating elements during Alien Egg! Use Overcharge + healing/Storm.',
+    strategyHint: 'Never repeat a style during Alien Egg! Rotate styles and repair.',
     accentColor: '#5c940d',
   },
 
-  // EVENT VILLAINS — 15-20 Life, 500 XP
+  // EVENT VILLAINS (15-20 Life, 500 XP)
   {
     id: 'paddy_omalice',
     name: "Paddy O'Malice",
     tier: 'EVENT',
     maxHp: 15,
     xpReward: 500,
-    hand: ['liquify', 'frost_breath', 'enrage', 'lucky_shot', 'thunderstorm'],
+    hand: ['vaporize_slot', 'shear_gust', 'steel_guard', 'lucky_shot', 'resonance_storm'],
     rareDropCardId: 'lucky_shot',
     eventWeek: "St. Patrick's Week",
-    strategyHint: 'Unpredictable Lucky Shot. Alternate Incinerate and Heat Vision; keep Regeneration.',
+    strategyHint: 'Unpredictable Lucky Shot. Keep Armor and steady multi-hit pressure.',
     accentColor: '#2b8a3e',
   },
   {
@@ -200,11 +195,11 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'EVENT',
     maxHp: 15,
     xpReward: 500,
-    hand: ['frost_breath', 'frozen_mirror', 'egg_shield', 'crush', 'super_speed'],
+    hand: ['shear_gust', 'tempest_mirror', 'egg_shield', 'sonic_crusher', 'mirage_dash'],
     rareDropCardId: 'egg_shield',
     eventWeek: 'Easter Week',
     summonItemName: 'Cursed Jet Engine',
-    strategyHint: 'Egg Shield blocks 1-dmg hits. Use Overheat + Incinerate to shatter it.',
+    strategyHint: 'Egg Shield blocks 1-dmg hits. Shatter it with 2+ damage Sonic or Plasma.',
     accentColor: '#e64980',
   },
   {
@@ -213,11 +208,11 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'EVENT',
     maxHp: 15,
     xpReward: 500,
-    hand: ['atomic_backbreaker', 'frozen_mirror', 'super_strength', 'super_speed', 'shocking_fist'],
+    hand: ['atomic_backbreaker', 'tempest_mirror', 'alloy_punch', 'mirage_dash', 'sonic_pulse'],
     rareDropCardId: 'atomic_backbreaker',
     eventWeek: 'Cinco De Mayo Week',
     summonItemName: 'Luchador Announcer',
-    strategyHint: 'Liquify Atomic Backbreaker early, then rotate Regeneration and Super Strength.',
+    strategyHint: 'Banish Atomic Backbreaker early, then sustain with Armor and heals.',
     accentColor: '#d9480f',
   },
   {
@@ -226,11 +221,11 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'EVENT',
     maxHp: 15,
     xpReward: 500,
-    hand: ['pineapple_spear', 'flame_on', 'frost_breath', 'super_speed', 'overcharge'],
+    hand: ['pineapple_spear', 'flare_shield', 'shear_gust', 'mirage_dash', 'amped_pitch'],
     rareDropCardId: 'pineapple_spear',
     eventWeek: 'Super Pineapple Party Week',
     summonItemName: 'Pineapple Air Freshener',
-    strategyHint: 'Crush when he follows exhaustion with Overcharge; use Regeneration when low.',
+    strategyHint: 'Punish exhaustion turns when he recovers with Sonic Amped Pitch.',
     accentColor: '#eab308',
   },
   {
@@ -239,11 +234,11 @@ export const VILLAIN_CATALOG: VillainTemplate[] = [
     tier: 'EVENT',
     maxHp: 20,
     xpReward: 500,
-    hand: ['incinerate', 'frozen_mirror', 'crush', 'megawatt_pulse', 'life_harvest'],
+    hand: ['solar_melt', 'tempest_mirror', 'sonic_crusher', 'boomwave', 'life_harvest'],
     rareDropCardId: 'life_harvest',
     eventWeek: 'Harvest Festival',
     summonItemName: 'Harvest Horn',
-    strategyHint: '20 Life + Life Harvest! Frost Breath + Frozen Mirror, watching out for Megawatt Pulse.',
+    strategyHint: '20 Life + Life Harvest! Silence his passives and chip carefully.',
     accentColor: '#5b7be8',
   },
 ];
@@ -255,27 +250,16 @@ export function getVillainById(id: string): VillainTemplate {
 }
 
 export function resolveVillainHand(template: VillainTemplate, rng: SeededRNG): [string, string, string, string, string] {
-  if (template.hand !== 'random5') {
-    return [...template.hand] as [string, string, string, string, string];
-  }
+  if (template.hand !== 'random5') return [...template.hand] as [string, string, string, string, string];
   const activePool = CARD_CATALOG.filter((c) => !c.isPassive);
-  const picked: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    picked.push(rng.pick(activePool).id);
-  }
-  return picked as [string, string, string, string, string];
+  return Array.from({ length: 5 }, () => rng.pick(activePool).id) as [string, string, string, string, string];
 }
 
 export function rollCrimeWaveVillains(rng: SeededRNG): VillainTemplate[] {
   const pool = VILLAIN_CATALOG.filter((v) => v.tier !== 'EVENT' || v.id === 'paddy_omalice');
-  const picked: VillainTemplate[] = [];
-  for (let i = 0; i < 4; i++) {
-    picked.push(rng.pick(pool));
-  }
-  return picked;
+  return Array.from({ length: 4 }, () => rng.pick(pool));
 }
 
 export function rollHenchmanVillain(rng: SeededRNG): VillainTemplate {
-  const pool = VILLAIN_CATALOG.filter((v) => v.tier !== 'EVENT');
-  return rng.pick(pool);
+  return rng.pick(VILLAIN_CATALOG.filter((v) => v.tier !== 'EVENT'));
 }

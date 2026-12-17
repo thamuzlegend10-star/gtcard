@@ -13,12 +13,14 @@ describe('cycle wheel', () => {
     for (let i = 0; i < 4; i++) at = links.find((l) => l.from === at)!.to;
     expect(at).toBe(links[0].from);
   });
+
   test('sentence reads in plain words', () => {
-    expect(cycleSentence()).toBe('ICE beats FIRE. FIRE beats MUSCLE. MUSCLE beats LIGHTNING. LIGHTNING beats ICE.');
+    expect(cycleSentence()).toBe('GALE beats PLASMA. PLASMA beats ALLOY. ALLOY beats SONIC. SONIC beats GALE.');
   });
-  test('markup has a node per element, arrows, and an accessible summary', () => {
+
+  test('markup has a node per style, arrows, and an accessible summary', () => {
     const html = renderCycleWheel();
-    for (const e of ['fire', 'ice', 'muscle', 'lightning']) expect(html).toContain(`data-el="${e}"`);
+    for (const e of ['plasma', 'gale', 'alloy', 'sonic']) expect(html).toContain(`data-el="${e}"`);
     expect((html.match(/<line /g) ?? []).length).toBe(4);
     expect(html).toContain('role="img"');
     expect(html).toContain(cycleSentence());

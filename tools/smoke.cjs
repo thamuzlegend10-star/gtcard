@@ -6,7 +6,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
-const TABS = ['world', 'deck', 'shop', 'backpack', 'codex'];
+const TABS = ['world', 'deck', 'shop', 'codex'];
 const WORLD_KEY = 'gt_crimefighting_world_crimes_v1';
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
 const BURST_VILLAIN_ID = 'jimmy_snow';
@@ -70,12 +70,6 @@ function seedInit(partial) {
   };
 }
 
-const LOOK_SEED = {
-  backpack: { messy_bedhead: 1, plain_domino_mask: 1, striped_rookie_suit: 1, bedsheet_cape: 1, blade_fragment: 1, rookie_star: 1 },
-};
-const LOOK_EQUIPPED = { hair: 'messy_bedhead', mask: 'plain_domino_mask', suit: 'striped_rookie_suit', cape: 'bedsheet_cape', weapon: 'blade_fragment', badge: 'rookie_star' };
-
-// Serves the repo over http on a free port. Needed for service workers, and for checks that reload the page.
 async function serveRepo() {
   const http = require('http');
   const fs = require('fs');
@@ -207,14 +201,18 @@ const checks = {
       letterOnly: [...document.querySelectorAll('.armory-card .el-dot')].filter((d) => !d.querySelector('svg') && /^[A-Z]$/.test(d.textContent.trim())).length,
     }));
     assert(r.slots === 5, `expected 5 slots, got ${r.slots}`);
-    assert(r.cards >= 4, `expected armory cards, got ${r.cards}`);
+    assert(r.cards === 50, `expected 50 plasma cards, got ${r.cards}`);
     assert(r.dots === r.dotsWithSvg, `${r.dots - r.dotsWithSvg} el-dot badges have no svg`);
     assert(r.letterOnly === 0, `${r.letterOnly} el-dot badges are letter-only`);
-    for (const t of ['rare', 'cosmic']) {
+    await page.locator('#deck-search').fill('Phoenix');
+    await page.waitForTimeout(100);
+    assert((await page.locator('.armory-card').count()) === 1, 'deck search should filter to Phoenix Spark');
+    await page.locator('#deck-search').fill('');
+    for (const [t, expected] of [['gale', 50], ['alloy', 50], ['sonic', 50], ['cosmic', 50], ['rare', 100]]) {
       await page.locator(`[data-deck-tab="${t}"]`).click();
       await page.waitForTimeout(150);
       const n = await page.locator('.armory-card').count();
-      assert(n > 0, `${t} tab has no cards`);
+      assert(n === expected, `${t} tab expected ${expected} cards, got ${n}`);
     }
     await page.context().close();
   },
@@ -376,7 +374,7 @@ const checks = {
   async 'big-values-360'() {
     const BIG = 9999999999;
     const page = await openGame(360, 740, { init: seedInit({ xp: BIG, gems: BIG, wins: BIG, crimeWaves: BIG, henchmen: BIG }) });
-    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+    for (const tab of TABS) {
       await gotoTab(page, tab);
       const r = await page.evaluate(() => {
         const vw = document.documentElement.clientWidth;
@@ -397,9 +395,8 @@ const checks = {
   },
 
   async 'phone-no-sideways-rows'() {
-    // Choice rows (presets, element tabs, filters) are lists on phones, not strips you scroll sideways.
-    const page = await openGame(360, 800, { init: seedInit({ backpack: { messy_bedhead: 2 } }) });
-    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+    const page = await openGame(360, 800);
+    for (const tab of TABS) {
       await gotoTab(page, tab);
       const rows = await page.evaluate(() =>
         [...document.querySelectorAll('main *')]
@@ -422,10 +419,10 @@ const checks = {
     assert((await page.locator('.picker-list .sub-tab:visible').count()) === 7, 'open picker should list all 7 deck categories');
     const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.picker-list')).gridTemplateColumns.trim().split(/\s+/).length);
     assert(cols === 1, 'open picker should be a single column');
-    await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    await page.locator('.picker-list .sub-tab', { hasText: 'GALE' }).click();
     await page.waitForTimeout(350);
     assert((await page.locator('.picker-list .sub-tab:visible').count()) === 0, 'picker should close after choosing');
-    assert(/ICE/.test(await page.locator('.picker-value').first().innerText()), 'toggle should show the chosen category');
+    assert(/GALE/.test(await page.locator('.picker-value').first().innerText()), 'toggle should show the chosen category');
     await page.context().close();
   },
 
@@ -434,21 +431,19 @@ const checks = {
     await gotoTab(page, 'deck');
     await page.locator('.slot-card').nth(2).click();
     await page.locator('.picker-toggle').first().click();
-    await page.locator('.picker-list .sub-tab', { hasText: 'ICE' }).click();
+    await page.locator('.picker-list .sub-tab', { hasText: 'GALE' }).click();
     await page.waitForTimeout(350);
-    // Changing a list keeps the scroll position of the screen you are on
     await page.evaluate(() => { document.querySelector('.gt-dialog.view-panel').scrollTop = 150; });
     const before = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
-    // DOM clicks, so the test itself does not scroll the panel
     await page.locator('.picker-toggle').first().evaluate((e) => e.click());
-    await page.locator('.picker-list .sub-tab', { hasText: 'MUSCLE' }).evaluate((e) => e.click());
+    await page.locator('.picker-list .sub-tab', { hasText: 'ALLOY' }).evaluate((e) => e.click());
     await page.waitForTimeout(350);
     const after = await page.evaluate(() => document.querySelector('.gt-dialog.view-panel').scrollTop);
     assert(after === before, 'scroll should stay put when changing a list (' + before + ' -> ' + after + ')');
     await page.reload();
     await page.waitForTimeout(500);
     assert(/DECK/.test(await page.locator('.taskbar-tab.active').innerText()), 'refresh should stay on the Deck screen');
-    assert(/MUSCLE/.test(await page.locator('.picker-value').first().innerText()), 'refresh should keep the chosen category');
+    assert(/ALLOY/.test(await page.locator('.picker-value').first().innerText()), 'refresh should keep the chosen category');
     assert((await page.locator('.slot-card.selected .slot-num').innerText()) === '3', 'refresh should keep the selected slot');
     await page.context().close();
   },
@@ -591,133 +586,21 @@ const checks = {
     await page.context().close();
   },
 
-  async 'hero-look'() {
-    const plain = await openGame(1280, 800, { init: seedInit({}) });
-    await startBattle(plain);
-    const dressed = await openGame(1280, 800, { init: seedInit({ ...LOOK_SEED, equipped: LOOK_EQUIPPED }) });
-    await startBattle(dressed);
-    const a = await heroPixels(plain);
-    const b = await heroPixels(dressed);
-    assert(a.length === b.length, 'hero boxes differ in size');
-    let diff = 0;
-    for (let k = 0; k < a.length; k += 4) {
-      if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 72) diff++;
-    }
-    assert(diff > 400, `equipped hero barely differs from default (${diff} px)`);
-    assert(dressed.errors.length === 0, dressed.errors.join(' | '));
-    await plain.context().close();
-    await dressed.context().close();
-  },
-
-  async 'hero-look-unknown-id'() {
-    const page = await openGame(1280, 800, {
-      init: seedInit({ equipped: { hair: 'nope', mask: 5, suit: 'blade_fragment' }, backpack: { blade_fragment: 1 } }),
-    });
-    await startBattle(page);
-    assert(page.errors.length === 0, page.errors.join(' | '));
-    await page.context().close();
-  },
-
-  async 'backpack-empty'() {
-    const page = await openGame();
-    await gotoTab(page, 'backpack');
-    const text = await page.evaluate(() => document.querySelector('main')?.innerText || '');
-    assert(/0\/63 COLLECTED/i.test(text), 'missing 0/63 progress');
-    assert(/backpack is empty/i.test(text), 'missing empty state');
-    assert((await page.locator('.item-locked').count()) === 63, 'expected 63 locked cards');
-    await page.context().close();
-  },
-
-  async 'backpack-filters'() {
-    const seed = { backpack: { messy_bedhead: 1, striped_rookie_suit: 2, gold_superhero_suit: 1 } };
-    const page = await openGame(1280, 800, { init: seedInit(seed) });
-    await gotoTab(page, 'backpack');
-    assert((await page.locator('.item-card').count()) === 63, 'all filter should show 63 cards');
-    await page.locator('[data-bp-kind="suit"]').click();
-    assert((await page.locator('.item-card').count()) === 11, 'suit filter should show 11 cards');
-    await page.locator('[data-bp-rarity="rare"]').click();
-    assert((await page.locator('.item-card').count()) === 3, 'suit+rare should show 3 cards');
-    assert((await page.locator('.item-card:not(.item-locked)').count()) === 1, 'one owned rare suit expected');
-    await page.locator('[data-bp-kind="all"]').click();
-    await page.locator('[data-bp-rarity="all"]').click();
-    assert((await page.locator('.item-card').count()) === 63, 'resetting filters should restore 63 cards');
-    assert(page.errors.length === 0, page.errors.join(' | '));
-    await page.context().close();
-  },
-
-  async 'backpack-equip-persists'() {
-    // Served over http: headless Chromium sometimes drops file:// localStorage on reload, which made this check flaky.
-    const { server, base } = await serveRepo();
-    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }), url: base });
-    await gotoTab(page, 'backpack');
-    await page.locator('[data-equip="messy_bedhead"]').click();
-    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'card should now offer UNEQUIP');
-    const stored = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).equipped.hair, PROGRESS_KEY);
-    assert((await stored()) === 'messy_bedhead', 'equip not saved');
-    await page.reload();
-    await page.waitForTimeout(400);
-    await gotoTab(page, 'backpack');
-    const after = await page.evaluate((k) => ({ wn: window.name, flag: localStorage.getItem('__seededProgress'), keys: Object.keys(localStorage), raw: (localStorage.getItem(k) || '').slice(0, 80), eq: JSON.parse(localStorage.getItem(k) || '{}').equipped, view: document.querySelector('.taskbar-tab.active')?.textContent, n: document.querySelectorAll('[data-equip],[data-unequip]').length }), PROGRESS_KEY);
-    assert((await page.locator('[data-unequip="hair"]').count()) === 1, 'equip lost after reload ' + JSON.stringify(after));
-    await page.locator('[data-unequip="hair"]').click();
-    assert((await stored()) === null, 'unequip not saved');
-    await page.context().close();
-    server.close();
-  },
-
-  async 'backpack-locked'() {
-    const page = await openGame(1280, 800, { init: seedInit({ backpack: { messy_bedhead: 1 } }) });
-    await gotoTab(page, 'backpack');
-    const locked = page.locator('.item-locked').first();
-    assert(/\?\?\?/.test(await locked.innerText()), 'locked card should show ???');
-    assert((await locked.locator('button').count()) === 0, 'locked card should have no button');
-    assert((await page.locator('[data-equip]').count()) === 1, 'only the owned item can be equipped');
-    await page.context().close();
-  },
-
-  async 'backpack-achievement-notice'() {
-    const owned = { messy_bedhead: 1, plain_domino_mask: 1, striped_rookie_suit: 1, bedsheet_cape: 1, blade_fragment: 1, rookie_star: 1 };
-    const eq = { hair: 'messy_bedhead', mask: 'plain_domino_mask', suit: 'striped_rookie_suit', cape: 'bedsheet_cape', weapon: 'blade_fragment' };
-    const page = await openGame(1280, 800, { init: seedInit({ backpack: owned, equipped: eq }) });
-    await gotoTab(page, 'backpack');
-    await page.locator('[data-equip="rookie_star"]').click();
-    const text = await page.evaluate(() => document.querySelector('main')?.innerText || '');
-    assert(/Dressed To Kill/i.test(text), 'achievement notice missing');
-    assert(/First Find/i.test(text), 'First Find should unlock too');
-    await page.context().close();
-  },
-
-  async 'backpack-long-name-390'() {
-    const page = await openGame(390, 844, { init: seedInit({ backpack: { mantle_of_a_thousand_rescues: 1, suit_of_the_last_sunrise: 3 } }) });
-    await gotoTab(page, 'backpack');
-    const r = await page.evaluate(() => {
-      const cards = [...document.querySelectorAll('.item-card')];
-      const bad = cards.filter((c) => c.scrollWidth > c.clientWidth + 1).length;
-      const cols = new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size;
-      return { bad, cols, page: document.documentElement.scrollWidth, inner: window.innerWidth };
-    });
-    assert(r.bad === 0, `${r.bad} cards overflow horizontally`);
-    assert(r.cols === 1, `expected one column, got ${r.cols}`);
-    assert(r.page <= r.inner, `page scrolls horizontally (${r.page} > ${r.inner})`);
-    await page.context().close();
-  },
-
-  async 'codex-collection'() {
+  async 'codex-trophies'() {
     const fresh = await openGame();
     await gotoTab(fresh, 'codex');
     await fresh.locator('[data-codex-tab="trophies"]').click();
     await fresh.waitForTimeout(200);
     const t0 = await fresh.evaluate(() => document.querySelector('main')?.innerText || '');
-    assert(/Achievements \(0\/7\)/.test(t0), 'missing Achievements 0/7');
-    assert(/Collection \(0\/15\)/.test(t0), 'missing Collection 0/15');
+    assert(/Achievements \(0\/10\)/.test(t0), 'missing Achievements 0/10');
     assert(!/Collected Cosmetics/i.test(t0), 'old cosmetics box still present');
     await fresh.context().close();
-    const seeded = await openGame(1280, 800, { init: seedInit({ achievements: ['first_find'] }) });
+    const seeded = await openGame(1280, 800, { init: seedInit({ achievements: ['crime_fighter'] }) });
     await gotoTab(seeded, 'codex');
     await seeded.locator('[data-codex-tab="trophies"]').click();
     await seeded.waitForTimeout(200);
     const t1 = await seeded.evaluate(() => document.querySelector('main')?.innerText || '');
-    assert(/Achievements \(0\/7\)/.test(t1) && /Collection \(1\/15\)/.test(t1), 'seeded counts wrong: ' + t1.slice(0, 200));
+    assert(/Achievements \(1\/10\)/.test(t1), 'seeded counts wrong: ' + t1.slice(0, 200));
     await seeded.context().close();
   },
 
@@ -728,7 +611,7 @@ const checks = {
         const d = document.querySelector('.taskbar-dock');
         return { sw: d.scrollWidth, cw: d.clientWidth, n: document.querySelectorAll('.taskbar-tab').length };
       });
-      assert(r.n === 5, `expected 5 tabs, got ${r.n}`);
+      assert(r.n === 4, `expected 4 tabs, got ${r.n}`);
       assert(r.sw <= r.cw + 1, `taskbar dock overflows at ${w}px (${r.sw} > ${r.cw}), a tab is hidden`);
       await page.context().close();
     }
@@ -797,7 +680,7 @@ const checks = {
 
   async 'mobile-targets-390'() {
     const page = await openGame(390, 780);
-    for (const tab of ['world', 'deck', 'shop', 'backpack', 'codex']) {
+    for (const tab of TABS) {
       await gotoTab(page, tab);
       const small = await page.evaluate(() =>
         [...document.querySelectorAll('button')]

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { SeededRNG } from '../engine/rng';
-import { ITEM_CATALOG, emptyEquipped, getItemById } from './items';
+import { getCardById } from './cards';
 import { grantVictoryRewards } from './state';
 import type { BattleState, PlayerProgress } from './types';
 
@@ -8,64 +8,36 @@ function progress(): PlayerProgress {
   return {
     xp: 0, gems: 0, wins: 0, crimeWaves: 0, henchmen: 0, eventSummons: {}, unlockedCards: [], unlockedGear: [],
     equippedPlayerHpGear: null, equippedVillainDebuffGear: null, equippedMask: false, equippedBurger: false,
-    backpack: {}, equipped: emptyEquipped(), defeatedVillains: [], achievements: [],
-  } as PlayerProgress;
+    defeatedVillains: [], achievements: [],
+  };
 }
-const state = (villainId = 'jimmy_snow') => ({ villainId, turn: 5 }) as unknown as BattleState;
+const state = (villainId = 'dr_destructo') => ({ villainId, turn: 5, player: { hand: [] } }) as unknown as BattleState;
 
 describe('grantVictoryRewards', () => {
-  test('adds items to the backpack and lists them in itemDrops with isNew and count', () => {
+  test('unlocks boss signature rare card permanently on victory', () => {
     const p = progress();
-    const s = grantVictoryRewards(state(), p, new SeededRNG('r1'));
-    expect(s.itemDrops.length).toBeGreaterThanOrEqual(1);
-    for (const d of s.itemDrops) {
-      expect(getItemById(d.id)).toBeDefined();
-      expect(p.backpack[d.id]).toBeGreaterThanOrEqual(1);
-    }
-    expect(s.itemDrops[0].isNew).toBe(true);
-  });
-
-  test('duplicate drops stack counts and report isNew false', () => {
-    const p = progress();
-    for (const i of ITEM_CATALOG) p.backpack[i.id] = 1;
-    const s = grantVictoryRewards(state(), p, new SeededRNG('r2'));
-    for (const d of s.itemDrops) {
-      expect(d.isNew).toBe(false);
-      expect(d.count).toBe(p.backpack[d.id]);
-      expect(d.count).toBeGreaterThanOrEqual(2);
-    }
-  });
-
-  test('summary drops no longer lists item names', () => {
-    const names = new Set(ITEM_CATALOG.map((i) => i.name));
-    for (let n = 0; n < 50; n++) {
-      const s = grantVictoryRewards(state(), progress(), new SeededRNG(`r3-${n}`));
-      for (const line of s.drops) expect(names.has(line)).toBe(false);
-    }
-  });
-
-  test('new collection achievements appear in newAchievements by name', () => {
-    const s = grantVictoryRewards(state(), progress(), new SeededRNG('r4'));
-    expect(s.newAchievements).toContain('First Find');
+    const s = grantVictoryRewards(state('dr_destructo'), p, new SeededRNG('r1'));
+    expect(p.unlockedCards).toContain('death_ray');
+    expect(s.drops.some((d) => d.includes('Death Ray'))).toBe(true);
     expect(s.newAchievements).toContain('Crime Fighter');
   });
 
-  test('win with every item owned lists each collection achievement at most once', () => {
+  test('unlocks Rare Hunter achievement at 10 unlocked rare cards', () => {
     const p = progress();
-    for (const i of ITEM_CATALOG) p.backpack[i.id] = 1;
-    const s = grantVictoryRewards(state(), p, new SeededRNG('r5'));
-    expect(new Set(s.newAchievements).size).toBe(s.newAchievements.length);
-    expect(s.newAchievements).toContain('Completionist');
-    const again = grantVictoryRewards(state(), p, new SeededRNG('r6'));
-    expect(again.newAchievements).not.toContain('Completionist');
+    const { CARD_CATALOG } = require('./cards') as typeof import('./cards');
+    const rares = CARD_CATALOG.filter((c) => c.rarity === 'rare' && c.id !== 'death_ray').slice(0, 9);
+    for (const r of rares) p.unlockedCards.push(r.id);
+    const s = grantVictoryRewards(state('dr_destructo'), p, new SeededRNG('r2'));
+    expect(p.unlockedCards.filter((id) => getCardById(id).rarity === 'rare').length).toBe(10);
+    expect(s.newAchievements).toContain('Rare Hunter');
   });
 
-  test('xp, gems, wins and defeatedVillains still update', () => {
+  test('xp, gems, wins and defeatedVillains update cleanly', () => {
     const p = progress();
-    const s = grantVictoryRewards(state(), p, new SeededRNG('r7'));
+    const s = grantVictoryRewards(state('jimmy_snow'), p, new SeededRNG('r7'));
     expect(p.wins).toBe(1);
     expect(p.xp).toBe(s.xpGained);
-    expect(p.gems).toBeGreaterThanOrEqual(s.gemsGained);
+    expect(p.gems).toBe(s.gemsGained);
     expect(p.defeatedVillains).toContain('jimmy_snow');
   });
 });

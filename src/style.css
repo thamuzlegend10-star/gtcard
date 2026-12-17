@@ -604,6 +604,26 @@ h1, h2, h3, p {
   min-width: 0;
 }
 
+.armory-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.deck-search {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-w) solid var(--color-ink);
+  border-radius: var(--radius);
+}
+
 .armory-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -1374,7 +1394,7 @@ h1, h2, h3, p {
   .brand h1:hover { animation: gt-wiggle 0.5s ease; }
 }
 
-/* Items and rarity */
+/* Style badges */
 .pips { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 8px; }
 .pip { width: 9px; height: 9px; border: 2px solid var(--color-ink); background: transparent; transform: rotate(45deg); }
 .pip-on { background: var(--color-ink); }
@@ -1714,7 +1734,7 @@ h1, h2, h3, p {
   .hud-stats { flex: none; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; }
   .gt-header .stat-pill { font-size: 0.74rem; padding: 4px 6px 3px; gap: 0; }
   .stat-pill::before { display: none; }
-  .gt-header .stat-gems { background: var(--el-lightning); color: var(--color-ink); }
+  .gt-header .stat-gems { background: var(--el-sonic); color: var(--color-ink); }
   .hud-stats .btn { white-space: nowrap; min-height: 40px; min-width: 44px; padding: 6px 7px 5px; font-size: 0.78rem; }
 
   .btn, .sub-tab { min-height: 44px; border-radius: 14px; }
@@ -1736,8 +1756,8 @@ h1, h2, h3, p {
     white-space: nowrap;
     position: relative;
   }
-  .tile-life { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-fire); }
-  .tile-xp { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-ice); }
+  .tile-life { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-plasma); }
+  .tile-xp { box-shadow: 3px 3px 0 var(--color-ink), inset 6px 0 0 var(--el-gale); }
   .stat-tile .stat-label { font-size: 0.6rem; letter-spacing: 0.08em; color: var(--color-text-muted); }
   .stat-tile .stat-value { font-size: 1.15rem; line-height: 1; }
   .loadout-items .stat-pill:not(.stat-tile) { grid-column: 1 / -1; order: 5; }
@@ -1926,7 +1946,7 @@ h1, h2, h3, p {
     border-bottom: none;
   }
   .taskbar-left { width: 100%; gap: 0; }
-  .taskbar-dock { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1.1fr 1.4fr; gap: 0; padding: 0; border: none; border-radius: 0; overflow: visible; }
+  .taskbar-dock { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1.35fr; gap: 0; padding: 0; border: none; border-radius: 0; overflow: visible; }
   .taskbar-tab { min-height: 56px; padding: 8px 2px 6px; font-size: 0.66rem; letter-spacing: 0; border-radius: 0; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .taskbar-tab.active { background: var(--color-accent); color: var(--color-on-accent); }
   .taskbar-tab[data-nav='codex'] { white-space: normal; overflow-wrap: break-word; line-height: 1.05; font-size: 0.55rem; letter-spacing: -0.01em; padding-inline: 2px; }

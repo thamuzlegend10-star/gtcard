@@ -6,10 +6,14 @@ export interface CycleLink {
   to: ElementType;
 }
 
-// Clockwise from the top. Each element beats the next one around the wheel.
-const ORDER: ElementType[] = ['ice', 'fire', 'muscle', 'lightning'];
-// Node centres in a 0-100 box
-const POS: Record<ElementType, [number, number]> = { ice: [50, 14], fire: [86, 50], muscle: [50, 86], lightning: [14, 50] };
+// Clockwise from the top: each style beats the next around the ring.
+const ORDER: ElementType[] = ['gale', 'plasma', 'alloy', 'sonic'];
+const POS: Record<ElementType, [number, number]> = {
+  gale: [50, 14],
+  plasma: [86, 50],
+  alloy: [50, 86],
+  sonic: [14, 50],
+};
 
 export function cycleLinks(): CycleLink[] {
   return ORDER.map((from) => ({ from, to: ELEMENTS[from].beats as ElementType }));
@@ -21,18 +25,18 @@ export function cycleSentence(): string {
     .join(' ');
 }
 
-/** Four elements on a ring. An arrow points from the element that wins to the one it beats. */
+/** Four combat styles on a ring. Arrows point to what each style beats. */
 export function renderCycleWheel(): string {
   const arrows = cycleLinks()
     .map(({ from, to }) => {
       const [x1, y1] = POS[from];
       const [x2, y2] = POS[to];
-      // Pull both ends in so the arrow sits between the two nodes
-      const dx = x2 - x1, dy = y2 - y1;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
       const len = Math.hypot(dx, dy);
-      const ux = dx / len, uy = dy / len;
-      const a = 14, b = 17;
-      return `<line x1="${(x1 + ux * a).toFixed(1)}" y1="${(y1 + uy * a).toFixed(1)}" x2="${(x2 - ux * b).toFixed(1)}" y2="${(y2 - uy * b).toFixed(1)}" marker-end="url(#cw-head)"/>`;
+      const ux = dx / len;
+      const uy = dy / len;
+      return `<line x1="${(x1 + ux * 14).toFixed(1)}" y1="${(y1 + uy * 14).toFixed(1)}" x2="${(x2 - ux * 17).toFixed(1)}" y2="${(y2 - uy * 17).toFixed(1)}" marker-end="url(#cw-head)"/>`;
     })
     .join('');
   const nodes = ORDER.map((e) => {

@@ -1,388 +1,142 @@
 import { describe, expect, test } from 'bun:test';
-import type { SeededRNG } from '../engine/rng';
-import { emptyEquipped } from './items';
+import { SeededRNG } from '../engine/rng';
 import { createBattleState, isSlotPlayable, playTurn } from './state';
-import type { BattleState, PlayerProgress } from './types';
+import type { PlayerProgress } from './types';
 
-// A fixed "random" source: next() always returns `roll`, pick() takes the first option.
-function fixedRng(roll: number): SeededRNG {
-  return { next: () => roll, int: (a: number) => a, pick: <T>(xs: T[]) => xs[0] } as unknown as SeededRNG;
-}
-
-function progress(): PlayerProgress {
+function freshProgress(): PlayerProgress {
   return {
     xp: 0, gems: 0, wins: 0, crimeWaves: 0, henchmen: 0, eventSummons: {}, unlockedCards: [], unlockedGear: [],
     equippedPlayerHpGear: null, equippedVillainDebuffGear: null, equippedMask: false, equippedBurger: false,
-    backpack: {}, equipped: emptyEquipped(), defeatedVillains: [], achievements: [],
-  } as PlayerProgress;
+    defeatedVillains: [], achievements: [],
+  };
 }
 
-type Hand = [string, string, string, string, string];
-const pad = (ids: string[]): Hand => {
-  const out = [...ids];
-  while (out.length < 5) out.push('heat_vision');
-  return out as Hand;
-};
-
-/** Hero plays slot 0 of `hero`, villain plays slot 0 of `villain`. Both start at 10 Life unless set. */
-function setup(hero: string[], villain: string[], roll = 0.99): { s: BattleState; rng: SeededRNG } {
-  const rng = fixedRng(roll);
-  const s = createBattleState('jimmy_snow', pad(hero), progress(), null, rng);
-  s.player.maxHp = s.player.hp = 10;
-  s.villain.maxHp = s.villain.hp = 10;
-  s.villain.hand = pad(villain);
-  s.villainPendingSlot = 0;
-  return { s, rng };
+function setup(
+  pHand: [string, string, string, string, string],
+  vHand: [string, string, string, string, string],
+  seed = 'test-1',
+) {
+  const rng = new SeededRNG(seed);
+  const progress = freshProgress();
+  const state = createBattleState('the_firebug', pHand, progress, null, rng);
+  state.player.hp = state.player.maxHp = 10;
+  state.villain.hp = state.villain.maxHp = 10;
+  state.villain.hand = [...vHand];
+  state.villainPendingSlot = 0;
+  return { state, progress, rng };
 }
-const turn = (s: BattleState, rng: SeededRNG) => playTurn(s, 0, progress(), rng);
 
-describe('same-turn protections apply to both sides', () => {
-  test("villain's Ice Barrier blocks the hero's hit on the same turn", () => {
-    const { s, rng } = setup(['super_strength'], ['ice_barrier']);
-    turn(s, rng);
-    expect(s.villain.hp).toBe(10);
-  });
-  test("hero's Ice Barrier blocks the villain's hit on the same turn", () => {
-    const { s, rng } = setup(['ice_barrier'], ['super_strength']);
-    turn(s, rng);
-    expect(s.player.hp).toBe(10);
-  });
-  test("villain's Egg Shield blocks a 1-damage hit on the same turn", () => {
-    const { s, rng } = setup(['super_strength'], ['egg_shield']);
-    turn(s, rng);
-    expect(s.villain.hp).toBe(10);
-  });
-  test("villain's Resuscitate saves them from a lethal hit on the same turn", () => {
-    const { s, rng } = setup(['heat_vision'], ['resuscitate']);
-    s.villain.hp = 1;
-    turn(s, rng);
-    expect(s.villain.hp).toBe(1);
-    expect(s.phase).toBe('fighting');
-  });
-  test("villain's Flame On burns the hero who hits them on the same turn", () => {
-    const { s, rng } = setup(['shocking_fist'], ['flame_on']);
-    s.villain.hp = 8;
-    turn(s, rng);
-    expect(s.player.hp).toBe(9);
-    expect(s.villain.hp).toBe(8);
-  });
-});
-
-describe('g-Virus zombies absorb damage point by point', () => {
-  test('one zombie absorbs 1 point of a 3-damage Death Ray', () => {
-    const { s, rng } = setup(['death_ray'], ['super_strength']);
-    s.villain.statuses.zombies = 1;
-    turn(s, rng);
-    expect(s.villain.hp).toBe(8);
-    expect(s.villain.statuses.zombies).toBe(0);
-  });
-});
-
-describe('Lunar Barrier threshold is at or below 25% of max Life', () => {
-  test('does not trigger at 3 of 10 Life', () => {
-    const { s, rng } = setup(['heat_vision'], ['shocking_fist'], 0);
-    s.player.hand = pad(['heat_vision', 'ice_shards', 'super_strength', 'shocking_fist', 'lunar_barrier']);
-    s.player.hp = 3;
-    turn(s, rng);
-    expect(s.player.hp).toBe(2);
-  });
-  test('triggers at 2 of 10 Life', () => {
-    const { s, rng } = setup(['heat_vision'], ['shocking_fist'], 0);
-    s.player.hand = pad(['heat_vision', 'ice_shards', 'super_strength', 'shocking_fist', 'lunar_barrier']);
-    s.player.hp = 2;
-    turn(s, rng);
-    expect(s.player.hp).toBe(2);
-  });
-});
-
-describe('Frozen Mirror reflection', () => {
-  test('Nebula Gas cannot rescue a reflected Fire card', () => {
-    const { s, rng } = setup(['frozen_mirror'], ['heat_vision'], 0);
-    s.villain.hand = pad(['heat_vision', 'ice_shards', 'super_strength', 'shocking_fist', 'nebula_gas']);
-    turn(s, rng);
-    expect(s.player.hp).toBe(10);
-    expect(s.villain.hp).toBe(8);
-  });
-  test('a reflected Flame On does not heal or protect the Mirror user', () => {
-    const { s, rng } = setup(['frozen_mirror'], ['flame_on']);
-    s.player.hp = 8;
-    turn(s, rng);
-    expect(s.player.hp).toBe(8);
-    expect(s.player.statuses.flameOnTurns).toBe(0);
-    expect(s.villain.statuses.flameOnTurns).toBe(0);
-  });
-  test('a reflected Death Ray hits the Fire card user, not the Mirror user', () => {
-    const { s, rng } = setup(['frozen_mirror'], ['death_ray']);
-    turn(s, rng);
-    expect(s.player.hp).toBe(10);
-    expect(s.villain.hp).toBe(6);
-  });
-});
-
-/** Plays hero slot `h` against villain slot `v` for one turn. */
-const play = (s: BattleState, rng: SeededRNG, h: number, v: number) => {
-  s.villainPendingSlot = v;
-  return playTurn(s, h, progress(), rng);
-};
-const withHands = (hero: string[], villain: string[], roll = 0.99) => setup(hero, villain, roll);
-
-describe('counter cycle with 1-damage cards', () => {
-  const card = { fire: 'heat_vision', ice: 'ice_shards', muscle: 'super_strength', lightning: 'shocking_fist' } as const;
-  // [hero element, villain element, hero takes, villain takes]
-  const rows: Array<[keyof typeof card, keyof typeof card, number, number]> = [
-    ['ice', 'fire', 0, 1], ['fire', 'ice', 1, 0],
-    ['fire', 'muscle', 0, 1], ['muscle', 'fire', 1, 0],
-    ['muscle', 'lightning', 0, 1], ['lightning', 'muscle', 1, 0],
-    ['lightning', 'ice', 0, 1], ['ice', 'lightning', 1, 0],
-    ['fire', 'lightning', 1, 1], ['fire', 'fire', 1, 1], ['ice', 'muscle', 1, 1],
-    ['ice', 'ice', 1, 1], ['muscle', 'muscle', 1, 1], ['lightning', 'lightning', 1, 1],
+describe('style counter cycle with 1-damage cards', () => {
+  const cases: [string, string, number, number][] = [
+    ['wind_slash', 'plasma_beam', 10, 9],
+    ['plasma_beam', 'wind_slash', 9, 10],
+    ['plasma_beam', 'alloy_punch', 10, 9],
+    ['alloy_punch', 'plasma_beam', 9, 10],
+    ['alloy_punch', 'sonic_pulse', 10, 9],
+    ['sonic_pulse', 'alloy_punch', 9, 10],
+    ['sonic_pulse', 'wind_slash', 10, 9],
+    ['wind_slash', 'sonic_pulse', 9, 10],
+    ['plasma_beam', 'plasma_beam', 9, 9],
+    ['wind_slash', 'wind_slash', 9, 9],
+    ['alloy_punch', 'alloy_punch', 9, 9],
+    ['sonic_pulse', 'sonic_pulse', 9, 9],
+    ['plasma_beam', 'sonic_pulse', 9, 9],
+    ['wind_slash', 'alloy_punch', 9, 9],
   ];
-  for (const [h, v, hTakes, vTakes] of rows) {
-    test(`${h} vs ${v}`, () => {
-      const { s, rng } = withHands([card[h]], [card[v]]);
-      play(s, rng, 0, 0);
-      expect(10 - s.player.hp).toBe(hTakes);
-      expect(10 - s.villain.hp).toBe(vTakes);
+  for (const [pCard, vCard, hpP, hpV] of cases) {
+    test(`${pCard} vs ${vCard}`, () => {
+      const { state, progress, rng } = setup([pCard, pCard, pCard, pCard, pCard], [vCard, vCard, vCard, vCard, vCard]);
+      playTurn(state, 0, progress, rng);
+      expect(state.player.hp).toBe(hpP);
+      expect(state.villain.hp).toBe(hpV);
     });
   }
 });
 
-describe('damage cards', () => {
-  test('Incinerate deals 2 to Muscle and cancels it', () => {
-    const { s, rng } = withHands(['incinerate'], ['super_strength']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(8);
-    expect(s.player.hp).toBe(10);
-  });
-  test('Incinerate deals 1 to Lightning and takes 1', () => {
-    const { s, rng } = withHands(['incinerate'], ['shocking_fist']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([9, 9]);
-  });
-  test('Crush deals 3 to Lightning and cancels it', () => {
-    const { s, rng } = withHands(['crush'], ['megawatt_pulse']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([7, 10]);
-  });
-  test('Crush does nothing against Ice', () => {
-    const { s, rng } = withHands(['crush'], ['ice_shards']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([10, 9]);
-  });
-  test('Megawatt Pulse deals 2 to Ice and cancels it', () => {
-    const { s, rng } = withHands(['megawatt_pulse'], ['ice_shards']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([8, 10]);
-  });
-  test('Death Ray is cancelled by Ice', () => {
-    const { s, rng } = withHands(['death_ray'], ['ice_shards']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([10, 9]);
-  });
-  test('Pineapple Spear countered by Super Strength still deals 1', () => {
-    const { s, rng } = withHands(['pineapple_spear'], ['super_strength']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([9, 9]);
-  });
-  test('Pineapple Spear vs Crush: spear user takes 3, Crush user takes 1', () => {
-    const { s, rng } = withHands(['pineapple_spear'], ['crush']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([9, 7]);
-  });
-  test('Pineapple Spear cancels Ice and deals 3', () => {
-    const { s, rng } = withHands(['pineapple_spear'], ['ice_shards']);
-    play(s, rng, 0, 0);
-    expect([s.villain.hp, s.player.hp]).toEqual([7, 10]);
-  });
-  test('Lightning pierces Ice Barrier', () => {
-    const { s, rng } = withHands(['megawatt_pulse'], ['ice_barrier']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(8);
-  });
-});
+describe('new card mechanics (Armor, Barriers, Drones, Traps, Bombs, DoTs, Marks, Mirror)', () => {
+  test('priority barrier blocks same-turn hit unless pierced', () => {
+    const a = setup(['plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['cyclone_barrier', 'cyclone_barrier', 'cyclone_barrier', 'cyclone_barrier', 'cyclone_barrier']);
+    playTurn(a.state, 0, a.progress, a.rng);
+    expect(a.state.villain.hp).toBe(10);
 
-describe('over-time and status cards', () => {
-  test('Thunderstorm: no immediate damage, then 1 per turn for 2 turns', () => {
-    const { s, rng } = withHands(['thunderstorm', 'super_strength', 'super_strength', 'super_strength', 'super_strength'], ['ice_shards', 'ice_shards', 'ice_shards', 'ice_shards', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(10);
-    play(s, rng, 1, 1);
-    expect(s.villain.hp).toBe(8); // storm tick 1 + Super Strength 1
-    play(s, rng, 2, 2);
-    expect(s.villain.hp).toBe(6); // storm tick 2 + Super Strength 1
-    play(s, rng, 3, 3);
-    expect(s.villain.hp).toBe(5); // storm over, only Super Strength
+    const b = setup(['magma_lance', 'magma_lance', 'magma_lance', 'magma_lance', 'magma_lance'], ['heat_shield', 'heat_shield', 'heat_shield', 'heat_shield', 'heat_shield']);
+    playTurn(b.state, 0, b.progress, b.rng);
+    expect(b.state.villain.hp).toBe(9);
   });
-  test('Regeneration heals now and on the next turn only', () => {
-    const { s, rng } = withHands(['regeneration', 'ice_shards', 'ice_shards'], ['ice_shards', 'ice_shards', 'ice_shards']);
-    s.player.hp = 5;
-    play(s, rng, 0, 0); // heal 1, take 1 from Ice Shards (clash)
-    expect(s.player.hp).toBe(5);
-    play(s, rng, 1, 1); // heal 1 at start, then clash 1 each way
-    expect(s.player.hp).toBe(5);
-    play(s, rng, 2, 2);
-    expect(s.player.hp).toBe(4);
-  });
-  test('Overcharge makes Lightning deal +1 until a Muscle hit', () => {
-    const { s, rng } = withHands(['overcharge', 'shocking_fist', 'shocking_fist'], ['ice_shards', 'ice_shards', 'super_strength']);
-    play(s, rng, 0, 0);
-    play(s, rng, 1, 1);
-    expect(s.villain.hp).toBe(8); // Shocking Fist 2 (cancels Ice)
-    s.player.hand[2] = 'shocking_fist';
-    play(s, rng, 2, 2); // Muscle counters Lightning: fist cancelled, Super Strength hits and ends Overcharge
-    expect(s.player.statuses.overchargeActive).toBe(false);
-  });
-  test('Overheat: next turn Fire deals +1 and Ice cannot counter it', () => {
-    const { s, rng } = withHands(['overheat', 'heat_vision'], ['super_strength', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.player.statuses.overheatNext).toBe(true);
-    const before = s.villain.hp;
-    play(s, rng, 1, 1);
-    expect(before - s.villain.hp).toBe(2);
-  });
-  test('Overheat is cancelled by Ice and sets nothing up', () => {
-    const { s, rng } = withHands(['overheat'], ['ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.player.statuses.overheatNext).toBe(false);
-  });
-  test('Frost Breath restricts the opponent to Fire for one turn', () => {
-    const { s, rng } = withHands(['frost_breath', 'super_strength'], ['super_strength', 'ice_shards', 'heat_vision']);
-    play(s, rng, 0, 0);
-    expect(s.villain.statuses.frostBreathNext).toBe(true);
-    expect(s.villain.hand[s.villainPendingSlot]).toBe('heat_vision');
-    play(s, rng, 1, s.villainPendingSlot);
-    expect(s.villain.statuses.frostBreathNext).toBe(false);
-  });
-  test('Puddle: opponent takes 1 whenever they use Lightning for 3 turns', () => {
-    const { s, rng } = withHands(['puddle', 'ice_shards', 'ice_shards', 'ice_shards', 'ice_shards'], ['super_strength', 'shocking_fist', 'shocking_fist', 'shocking_fist', 'shocking_fist']);
-    play(s, rng, 0, 0);
-    const hp = s.villain.hp;
-    play(s, rng, 1, 1); // villain Lightning into Ice Shards: Lightning cancels Ice; Puddle shocks
-    expect(hp - s.villain.hp).toBe(1);
-  });
-  test('Duct Tape vs Shocking Fist: both resolve, Lightning is locked after', () => {
-    const { s, rng } = withHands(['duct_tape'], ['shocking_fist', 'shocking_fist']);
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(9);
-    expect(s.villain.statuses.ductTapeElement).toBe('lightning');
-    expect(s.villain.statuses.ductTapeTurns).toBe(3);
-  });
-  test('Enrage blocks 1 and adds +1 to the next attack that hits', () => {
-    const { s, rng } = withHands(['enrage', 'super_strength'], ['super_strength', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(10); // 1 damage blocked
-    const hp = s.villain.hp;
-    play(s, rng, 1, 1);
-    expect(hp - s.villain.hp).toBe(2);
-  });
-  test('Egg Shield blocks 1 damage but a bigger hit shatters it and lands', () => {
-    const { s, rng } = withHands(['megawatt_pulse'], ['super_strength']);
-    s.villain.statuses.eggShieldTurns = 3;
-    // Muscle counters Lightning, so use Death Ray (Fire cancels Muscle) for a clean 3
-    s.player.hand[0] = 'death_ray';
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(7);
-    expect(s.villain.statuses.eggShieldTurns).toBe(0);
-  });
-  test('Ban Hammer: the third use defeats the opponent', () => {
-    const { s, rng } = withHands(['ban_hammer', 'ban_hammer', 'ban_hammer'], ['ice_shards', 'ice_shards', 'ice_shards']);
-    play(s, rng, 0, 0);
-    play(s, rng, 1, 1);
-    expect(s.villain.statuses.banWarnings).toBe(2);
-    play(s, rng, 2, 2);
-    expect(s.phase).toBe('victory');
-  });
-  test('Alien Egg bursts for 5 when the opponent repeats an element', () => {
-    const { s, rng } = withHands(['alien_egg', 'ice_shards'], ['super_strength', 'super_strength']);
-    play(s, rng, 0, 0);
-    const hp = s.villain.hp;
-    play(s, rng, 1, 1);
-    expect(hp - s.villain.hp).toBeGreaterThanOrEqual(5);
-  });
-  test('g-Virus zombie deals 1 per turn', () => {
-    const { s, rng } = withHands(['g_virus', 'ice_shards'], ['shocking_fist', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.player.statuses.zombies).toBe(1);
-  });
-  test('Liquify removes the played card; a later Liquify of another card returns the first', () => {
-    const { s, rng } = withHands(['liquify', 'liquify'], ['super_strength', 'shocking_fist']);
-    play(s, rng, 0, 0);
-    expect(isSlotPlayable(s.villain, s.player, 0).playable).toBe(false);
-    s.player.cooldowns = [0, 0, 0, 0, 0];
-    play(s, rng, 1, 1);
-    expect(isSlotPlayable(s.villain, s.player, 0).playable).toBe(true);
-    expect(isSlotPlayable(s.villain, s.player, 1).playable).toBe(false);
-  });
-  test('Super Speed deals 1 and reveals the next enemy card', () => {
-    const { s, rng } = withHands(['super_speed', 'ice_shards'], ['ice_shards', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(9);
-    expect(s.player.statuses.superSpeedRevealNext).toBe(true);
-    play(s, rng, 1, 1);
-    expect(s.player.statuses.superSpeedRevealNext).toBe(false);
-  });
-  test('Super Speed vs Super Speed: both deal damage, neither gets the preview', () => {
-    const { s, rng } = withHands(['super_speed', 'ice_shards'], ['super_speed', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect([s.player.hp, s.villain.hp]).toEqual([9, 9]);
-    expect(s.player.statuses.superSpeedRevealNext).toBe(false);
-    expect(s.villain.statuses.superSpeedRevealNext).toBe(false);
-  });
-  test('Super Speed against a different Muscle card still gets the preview', () => {
-    const { s, rng } = withHands(['super_speed', 'ice_shards'], ['super_strength', 'ice_shards']);
-    play(s, rng, 0, 0);
-    expect(s.player.statuses.superSpeedRevealNext).toBe(true);
-  });
-  test('Flame On cancels Muscle, heals, and burns a later attacker', () => {
-    const { s, rng } = withHands(['flame_on', 'ice_shards'], ['super_strength', 'ice_shards']);
-    s.player.hp = 8;
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(9);
-    const hp = s.villain.hp;
-    play(s, rng, 1, 1); // villain Ice Shards hits the hero: thorns burn the villain
-    expect(hp - s.villain.hp).toBe(2);
-  });
-  test('a Muscle hit ends the target Thunderstorm', () => {
-    const { s, rng } = withHands(['thunderstorm', 'ice_shards'], ['ice_shards', 'super_strength']);
-    play(s, rng, 0, 0);
-    expect(s.player.statuses.thunderstormTurns).toBeGreaterThan(0);
-    s.player.hand[1] = 'ice_shards';
-    play(s, rng, 1, 1);
-    expect(s.player.statuses.thunderstormTurns).toBe(0);
-  });
-});
 
-describe('cosmic passives', () => {
-  test('Star Burst: a hit of more than 1 damages the attacker', () => {
-    const { s, rng } = withHands(['death_ray'], ['super_strength']);
-    s.villain.hand = pad(['super_strength', 'ice_shards', 'heat_vision', 'shocking_fist', 'star_burst']);
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(9);
+  test('Armor absorbs damage before Life', () => {
+    const { state, progress, rng } = setup(['overplate', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch']);
+    playTurn(state, 0, progress, rng);
+    expect(state.player.hp).toBe(10);
+    expect(state.player.statuses.armor).toBe(2);
   });
-  test('Life Harvest: heal 1 when dealing more than 1', () => {
-    const { s, rng } = withHands(['death_ray'], ['super_strength']);
-    s.player.hand = pad(['death_ray', 'ice_shards', 'heat_vision', 'shocking_fist', 'life_harvest']);
-    s.player.hp = 5;
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(6);
+
+  test('Alloy Drones deal damage per turn and absorb incoming hits', () => {
+    const { state, progress, rng } = setup(['deploy_sentry', 'alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch'], ['alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch']);
+    playTurn(state, 0, progress, rng);
+    // Villain hit popped our drone, no hp lost
+    expect(state.player.hp).toBe(10);
+    expect(state.player.statuses.drones).toBe(0);
   });
-  test('Life Harvest: no heal for a 1-damage hit', () => {
-    const { s, rng } = withHands(['heat_vision'], ['super_strength']);
-    s.player.hand = pad(['heat_vision', 'ice_shards', 'heat_vision', 'shocking_fist', 'life_harvest']);
-    s.player.hp = 5;
-    play(s, rng, 0, 0);
-    expect(s.player.hp).toBe(5);
+
+  test('Tempest Mirror reflects Plasma card back at attacker', () => {
+    const { state, progress, rng } = setup(['tempest_mirror', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['death_ray', 'death_ray', 'death_ray', 'death_ray', 'death_ray']);
+    playTurn(state, 0, progress, rng);
+    expect(state.player.hp).toBe(10);
+    expect(state.villain.hp).toBe(6); // 1 from mirror + 3 reflected Death Ray
   });
-  test('Nebula Gas lets a countered card work anyway', () => {
-    const { s, rng } = withHands(['heat_vision'], ['ice_shards'], 0);
-    s.player.hand = pad(['heat_vision', 'ice_shards', 'heat_vision', 'shocking_fist', 'nebula_gas']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(9);
+
+  test('Ban Hammer triggers instant defeat on 3rd warning', () => {
+    const { state, progress, rng } = setup(['ban_hammer', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam']);
+    for (let i = 0; i < 3; i++) {
+      state.villainPendingSlot = 0;
+      playTurn(state, 0, progress, rng);
+      state.player.cooldowns = [0, 0, 0, 0, 0];
+    }
+    expect(state.phase).toBe('victory');
   });
-  test('Comet Strike: a counter can add 1 extra damage', () => {
-    const { s, rng } = withHands(['heat_vision'], ['super_strength'], 0);
-    s.player.hand = pad(['heat_vision', 'ice_shards', 'heat_vision', 'shocking_fist', 'comet_strike']);
-    play(s, rng, 0, 0);
-    expect(s.villain.hp).toBe(8);
+
+  test('Delayed bomb explodes after N turns', () => {
+    const { state, progress, rng } = setup(['blaze_detonator', 'cauterize', 'cauterize', 'cauterize', 'cauterize'], ['silence_force', 'silence_force', 'silence_force', 'silence_force', 'silence_force']);
+    playTurn(state, 0, progress, rng);
+    expect(state.villain.hp).toBe(10);
+    state.villainPendingSlot = 1;
+    playTurn(state, 1, progress, rng);
+    expect(state.villain.hp).toBe(10);
+    state.villainPendingSlot = 1;
+    playTurn(state, 2, progress, rng);
+    expect(state.villain.hp).toBe(7);
+  });
+
+  test('Alien Egg bursts for 5 damage when opponent repeats style', () => {
+    const { state, progress, rng } = setup(['alien_egg', 'alloy_punch', 'alloy_punch', 'alloy_punch', 'alloy_punch'], ['plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam']);
+    playTurn(state, 0, progress, rng); // Plants egg while foe plays plasma (recorded as foeLastElement on next trap check? Wait: foeLastElement is updated each turn)
+    expect(state.villain.hp).toBe(10);
+    state.villainPendingSlot = 1;
+    playTurn(state, 1, progress, rng); // Foe repeats plasma -> Alien Egg bursts for 5!
+    expect(state.villain.hp).toBeLessThanOrEqual(5);
+  });
+
+  test('Vaporize Slot banishes played villain slot and Shear Gust locks to Plasma', () => {
+    const { state, progress, rng } = setup(['vaporize_slot', 'shear_gust', 'alloy_punch', 'alloy_punch', 'alloy_punch'], ['wind_slash', 'alloy_punch', 'wind_slash', 'wind_slash', 'wind_slash']);
+    playTurn(state, 0, progress, rng);
+    expect(isSlotPlayable(state.villain, state.player, 0).playable).toBe(false);
+    state.villainPendingSlot = 1;
+    playTurn(state, 1, progress, rng);
+    expect(isSlotPlayable(state.villain, state.player, 2).reason).toBe('PLASMA Only');
+  });
+
+  test('Cosmic passive Star Burst retaliates when taking 2+ damage', () => {
+    const { state, progress, rng } = setup(['armor_lock', 'star_burst', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['death_ray', 'death_ray', 'death_ray', 'death_ray', 'death_ray']);
+    state.player.statuses.armor = 0;
+    playTurn(state, 2, progress, rng); // 1 from plasma_beam + 1 from Star Burst retaliation
+    expect(state.player.hp).toBe(7);
+    expect(state.villain.hp).toBe(8);
+  });
+
+  test('Active Cosmic Starlight Lance deals 2 neutral damage and cannot be countered by cycle', () => {
+    const { state, progress, rng } = setup(['starlight_lance', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'], ['sonic_pulse', 'sonic_pulse', 'sonic_pulse', 'sonic_pulse', 'sonic_pulse']);
+    playTurn(state, 0, progress, rng);
+    expect(state.villain.hp).toBe(8);
   });
 });

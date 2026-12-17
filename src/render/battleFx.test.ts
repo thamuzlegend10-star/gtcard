@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import type { SeededRNG } from '../engine/rng';
-import { emptyEquipped } from '../game/items';
 import { createBattleState } from '../game/state';
 import type { ActiveProjectile, BattleState, PlayerProgress } from '../game/types';
 import {
@@ -23,14 +22,14 @@ function progress(): PlayerProgress {
   return {
     xp: 0, gems: 0, wins: 0, crimeWaves: 0, henchmen: 0, eventSummons: {}, unlockedCards: [], unlockedGear: [],
     equippedPlayerHpGear: null, equippedVillainDebuffGear: null, equippedMask: false, equippedBurger: false,
-    backpack: {}, equipped: emptyEquipped(), defeatedVillains: [], achievements: [],
-  } as PlayerProgress;
+    defeatedVillains: [], achievements: [],
+  };
 }
 
 function battle(): BattleState {
   const s = createBattleState(
     'jimmy_snow',
-    ['heat_vision', 'heat_vision', 'heat_vision', 'heat_vision', 'heat_vision'],
+    ['plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam', 'plasma_beam'],
     progress(),
     null,
     fixedRng(0.5),
@@ -41,10 +40,7 @@ function battle(): BattleState {
 }
 
 const proj = (from: 'player' | 'villain', element: ActiveProjectile['element'], label = 'Test'): ActiveProjectile => ({
-  from,
-  element,
-  label,
-  progress: 0.5,
+  from, element, label, progress: 0.5,
 });
 
 const kinds = (fx: ReturnType<typeof createBattleFx>): string[] =>
@@ -101,12 +97,10 @@ describe('ghost damage', () => {
     updateBattleFx(fx, s, PTS, 0, true);
     s.player.hp = 6;
     updateBattleFx(fx, s, PTS, 0.016, true);
-    expect(ghostRatio(fx.hero, s.player)).toBeCloseTo(1, 5); // still showing the old 10/10
-
-    for (let i = 0; i < 10; i++) updateBattleFx(fx, s, PTS, 0.04, true); // 0.4s, still inside the hold
     expect(ghostRatio(fx.hero, s.player)).toBeCloseTo(1, 5);
-
-    for (let i = 0; i < 40; i++) updateBattleFx(fx, s, PTS, 0.04, true); // drains
+    for (let i = 0; i < 10; i++) updateBattleFx(fx, s, PTS, 0.04, true);
+    expect(ghostRatio(fx.hero, s.player)).toBeCloseTo(1, 5);
+    for (let i = 0; i < 40; i++) updateBattleFx(fx, s, PTS, 0.04, true);
     expect(ghostRatio(fx.hero, s.player)).toBeCloseTo(0.6, 5);
   });
 
@@ -127,7 +121,7 @@ describe('ghost damage', () => {
     const fx = getBattleFx(s);
     updateBattleFx(fx, s, PTS, 0, false);
     s.villain.hp = 3;
-    s.projectiles.push(proj('player', 'fire'));
+    s.projectiles.push(proj('player', 'plasma'));
     updateBattleFx(fx, s, PTS, 0.016, false);
     s.projectiles.length = 0;
     updateBattleFx(fx, s, PTS, 0.016, false);
@@ -136,61 +130,60 @@ describe('ghost damage', () => {
   });
 });
 
-describe('elemental hit bursts', () => {
+describe('style hit bursts', () => {
   function arrive(element: ActiveProjectile['element'], label = 'Test'): ReturnType<typeof createBattleFx> {
     const s = battle();
     const fx = getBattleFx(s);
     updateBattleFx(fx, s, PTS, 0, true);
     s.projectiles.push(proj('player', element, label));
-    updateBattleFx(fx, s, PTS, 0.016, true); // projectile in flight: only a trail at most
+    updateBattleFx(fx, s, PTS, 0.016, true);
     fx.pool.clear();
-    s.projectiles.length = 0; // projectile reached its target
+    s.projectiles.length = 0;
     updateBattleFx(fx, s, PTS, 0.016, true);
     return fx;
   }
 
-  test('fire bursts embers and smoke', () => {
-    const k = kinds(arrive('fire'));
+  test('plasma bursts embers and smoke', () => {
+    const k = kinds(arrive('plasma'));
     expect(k).toContain('ember');
     expect(k).toContain('smoke');
   });
 
-  test('ice bursts shards and mist', () => {
-    const k = kinds(arrive('ice'));
+  test('gale bursts shards and mist', () => {
+    const k = kinds(arrive('gale'));
     expect(k).toContain('shard');
     expect(k).toContain('mist');
   });
 
-  test('muscle bursts a shockwave ring and speed streaks', () => {
-    const k = kinds(arrive('muscle'));
+  test('alloy bursts a shockwave ring and speed streaks', () => {
+    const k = kinds(arrive('alloy'));
     expect(k).toContain('ring');
     expect(k).toContain('streak');
   });
 
-  test('lightning bursts a jagged bolt with at least four points', () => {
-    const fx = arrive('lightning');
+  test('sonic bursts a waveform bolt with at least four points', () => {
+    const fx = arrive('sonic');
     const bolt = fx.pool.items.find((p) => p.alive && p.kind === 'bolt');
     expect(bolt).toBeDefined();
     expect(bolt!.pts!.length).toBeGreaterThanOrEqual(8);
   });
 
   test('a cosmic card bursts twinkling stars', () => {
-    // Cosmic cards fly as another element, so the card name is what tells them apart.
-    const fx = arrive('muscle', 'Comet Strike');
+    const fx = arrive('alloy', 'Comet Strike');
     expect(kinds(fx)).toContain('star');
   });
 
   test('the burst lands on the side the projectile was heading to', () => {
-    const fx = arrive('fire');
+    const fx = arrive('plasma');
     const xs = fx.pool.items.filter((p) => p.alive).map((p) => p.x);
     expect(Math.min(...xs)).toBeGreaterThan(PTS.villainX - 120);
   });
 });
 
 describe('persistent status particles', () => {
-  test('Flame On keeps emitting embers around the hero and respects the cap', () => {
+  test('burn DoT keeps emitting embers around the hero and respects the cap', () => {
     const s = battle();
-    s.player.statuses.flameOnTurns = 3;
+    s.player.statuses.dots.push({ kind: 'burn', turns: 3, dmg: 1 });
     const fx = getBattleFx(s);
     updateBattleFx(fx, s, PTS, 0, true);
     for (let i = 0; i < 60; i++) updateBattleFx(fx, s, PTS, 0.04, true);
