@@ -353,7 +353,7 @@ const checks = {
       await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
       await page.reload(); // let the worker take control of the page
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-      const cached = await page.evaluate(async () => (await (await caches.open('gt-core-v1')).keys()).map((r) => new URL(r.url).pathname));
+      const cached = await page.evaluate(async () => (await (await caches.open('gt-core-v2')).keys()).map((r) => new URL(r.url).pathname));
       assert(cached.includes('/game.js') && cached.includes('/game.css'), `bundle not cached: ${cached.join(',')}`);
       const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
       assert(manifest.name === 'GT Crimefighting' && manifest.icons.length >= 2, 'manifest missing');
@@ -552,6 +552,26 @@ const checks = {
     await calm.waitForTimeout(250);
     assert((await calm.locator('.vs-banner').count()) === 0, 'reduced motion should skip the fight banner');
     await calm.context().close();
+  },
+
+  async 'fonts-are-bundled'() {
+    // The comic fonts ship inside the game, so they load with no network and never call Google Fonts.
+    const page = await openGame(390, 780, { init: seedInit({}) });
+    const calls = [];
+    page.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) calls.push(r.url()); });
+    await page.reload();
+    await page.waitForTimeout(500);
+    const loaded = await page.evaluate(async () => {
+      const out = {};
+      for (const fam of ['Bangers', 'Lilita One', 'Rubik', 'Space Grotesk', 'Nunito']) {
+        out[fam] = (await document.fonts.load(`700 20px "${fam}"`)).length;
+      }
+      return out;
+    });
+    for (const [fam, n] of Object.entries(loaded)) assert(n > 0, `${fam} should be a bundled font face`);
+    assert(calls.length === 0, `no Google Fonts requests expected, saw ${calls.join(', ')}`);
+    assert(page.errors.length === 0, page.errors.join(' | '));
+    await page.context().close();
   },
 
   async 'screens-slide-toward-the-tab'() {

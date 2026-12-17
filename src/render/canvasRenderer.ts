@@ -88,6 +88,17 @@ export function getBattleLayout(viewW: number, viewH: number): BattleLayout {
   };
 }
 
+/** Draws one line of bubble text, shrinking the font until it fits `room` pixels (down to 9px). */
+function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, room: number): void {
+  let size = 12;
+  ctx.font = `bold ${size}px ${FONT_BODY}`;
+  while (size > 9 && ctx.measureText(text).width > room) {
+    size -= 0.5;
+    ctx.font = `bold ${size}px ${FONT_BODY}`;
+  }
+  ctx.fillText(text, x, y);
+}
+
 /** Text with a thick outline so it reads on both paper and ink. */
 function outlinedText(
   ctx: CanvasRenderingContext2D,
@@ -673,12 +684,12 @@ export function renderBattleCanvas(
       const meta = ELEMENTS[pendingCard.element];
       const el = pendingCard.element === 'cosmic' ? 'muscle' : pendingCard.element;
       drawVectorElementEmblem(ctx, el, bx + 24, by + 23, 13);
-      ctx.font = `bold 12px ${FONT_BODY}`;
+      const room = bw - 46 - 10;
       ctx.textAlign = 'left';
       ctx.fillStyle = COMIC.ink;
-      ctx.fillText(`NEXT: ${pendingCard.name}`, bx + 46, by + 18);
+      fitText(ctx, `NEXT: ${pendingCard.name}`, bx + 46, by + 18, room);
       ctx.fillStyle = meta.darkColor;
-      ctx.fillText(`${meta.label} (SUPER SPEED!)`, bx + 46, by + 35);
+      fitText(ctx, `${meta.label} (SUPER SPEED!)`, bx + 46, by + 35, room);
     } else {
       ctx.fillStyle = COMIC.ink;
       ctx.beginPath();
@@ -689,12 +700,12 @@ export function renderBattleCanvas(
       ctx.textAlign = 'center';
       ctx.fillText('?', bx + 24, by + 29);
 
-      ctx.font = `bold 12px ${FONT_BODY}`;
+      const room = bw - 46 - 10;
       ctx.textAlign = 'left';
       ctx.fillStyle = COMIC.ink;
-      ctx.fillText('NEXT MOVE: ???', bx + 46, by + 18);
+      fitText(ctx, 'NEXT MOVE: ???', bx + 46, by + 18, room);
       ctx.fillStyle = COMIC.muted;
-      ctx.fillText('HIDDEN (USE SUPER SPEED)', bx + 46, by + 35);
+      fitText(ctx, 'HIDDEN (USE SUPER SPEED)', bx + 46, by + 35, room);
     }
   }
 

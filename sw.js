@@ -1,10 +1,7 @@
 // Offline support. Game files: try the network first so updates arrive, fall back to the cache when offline.
-// Google Fonts: serve from the cache and refresh it quietly, so the real fonts also work offline after one visit.
-// Anything else (for example the cloud save server) is never touched.
-const CORE = 'gt-core-v1';
-const FONTS = 'gt-fonts-v1';
+// The fonts are bundled inside game.css, so they come from the same cache. Anything from another site is never touched.
+const CORE = 'gt-core-v2';
 const PRECACHE = ['./', './index.html', './game.js', './game.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,7 +16,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CORE && k !== FONTS).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CORE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -37,25 +34,9 @@ async function networkFirst(request) {
   }
 }
 
-async function staleWhileRevalidate(request) {
-  const cache = await caches.open(FONTS);
-  const hit = await cache.match(request);
-  const refresh = fetch(request)
-    .then((res) => {
-      if (res.ok || res.type === 'opaque') cache.put(request, res.clone());
-      return res;
-    })
-    .catch(() => undefined);
-  return hit || (await refresh) || Response.error();
-}
-
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin === self.location.origin) {
-    event.respondWith(networkFirst(request));
-  } else if (FONT_HOSTS.includes(url.hostname)) {
-    event.respondWith(staleWhileRevalidate(request));
-  }
+  if (url.origin === self.location.origin) event.respondWith(networkFirst(request));
 });
