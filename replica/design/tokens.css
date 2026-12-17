@@ -44,6 +44,8 @@
   --color-cyan-light: #7ce8ff;
   --color-gold-glint: rgba(255, 212, 59, 0.34);
   --color-cyan-glint: rgba(124, 232, 255, 0.26);
+  --color-foil-gold: rgba(255, 212, 59, 0.16);
+  --color-foil-cyan: rgba(124, 232, 255, 0.13);
   --color-hatch: rgba(22, 18, 15, 0.14);
 
   /* Type */

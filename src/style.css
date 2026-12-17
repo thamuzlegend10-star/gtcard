@@ -2904,8 +2904,7 @@ body {
 }
 
 /* Corner studs */
-:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare']::before,
-:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='cosmic']::before {
+:is(.deck-card, .armory-card, .slot-card, .hand-focus)[data-rarity='rare']::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -2924,19 +2923,23 @@ body {
   background-image: linear-gradient(115deg, transparent 34%, var(--color-gold-glint) 48%, transparent 62%);
 }
 
-/* Cosmic: midnight card, star speckle, gold and cyan foil band */
-:is(.deck-card:not(.disabled), .armory-card:not(.locked):not(.in-deck), .slot-card:not(.selected), .hand-focus)[data-rarity='cosmic'] {
+/* Cosmic: a solid midnight card with light text. The foil band and the stars stay at the edges, so text never sits on a busy pattern.
+   Each layer is sized explicitly: the comic halftone rules set a tiny background-size that would otherwise tile the stars into noise. */
+:is(.deck-card, .armory-card:not(.locked):not(.in-deck), .slot-card:not(.selected), .hand-focus)[data-rarity='cosmic'] {
   background-color: var(--color-midnight);
   background-image:
-    linear-gradient(115deg, transparent 28%, var(--color-gold-glint) 40%, var(--color-cyan-glint) 52%, transparent 64%),
-    radial-gradient(circle at 18% 30%, var(--color-cyan-light) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 74% 20%, var(--color-gold-light) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 46% 76%, var(--color-paper) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 88% 64%, var(--color-cyan-light) 0 1.2px, transparent 1.8px);
+    linear-gradient(115deg, transparent 0 58%, var(--color-foil-gold) 70%, var(--color-foil-cyan) 84%, transparent 100%),
+    radial-gradient(circle at 88% 14%, var(--color-cyan-light) 0 1.3px, transparent 2px),
+    radial-gradient(circle at 94% 30%, var(--color-gold-light) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 80% 90%, var(--color-paper) 0 1px, transparent 1.6px);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   color: var(--color-paper);
 }
 
-.deck-card[data-rarity='cosmic']:not(.disabled) .card-name,
+/* Light text on every cosmic surface, including passive cards (which are always "disabled" in battle) */
+.deck-card[data-rarity='cosmic'] .card-name,
+.armory-card[data-rarity='cosmic']:not(.locked):not(.in-deck) .armory-name,
 .armory-card[data-rarity='cosmic']:not(.locked):not(.in-deck) .armory-desc,
 .slot-card[data-rarity='cosmic']:not(.selected) .slot-name,
 .hand-focus[data-rarity='cosmic'] .hf-name,
@@ -2944,20 +2947,27 @@ body {
   color: var(--color-paper);
 }
 
-.deck-card[data-rarity='cosmic']:not(.disabled) .card-top,
-.deck-card[data-rarity='cosmic']:not(.disabled) .card-desc,
+.deck-card[data-rarity='cosmic'] .card-top,
+.deck-card[data-rarity='cosmic'] .card-desc,
 .slot-card[data-rarity='cosmic']:not(.selected) .slot-meta,
 .hand-focus[data-rarity='cosmic'] .hf-foot {
   color: var(--color-cyan-light);
 }
 
-.deck-card[data-rarity='cosmic']:not(.disabled) .card-status.ready {
+.deck-card[data-rarity='cosmic'] .card-status {
   color: var(--color-gold-light);
 }
 
 .armory-card[data-rarity='cosmic']:not(.locked):not(.in-deck) .armory-meta {
   color: var(--color-cyan-light);
   border-top-color: var(--color-gold-light);
+}
+
+/* Slot numbers on the phone tiles are plain text on the card face */
+@media (max-width: 768px) {
+  .slot-card[data-rarity='cosmic']:not(.selected) .slot-num {
+    color: var(--color-paper);
+  }
 }
 
 /* Rarity pills */
@@ -2985,19 +2995,10 @@ body {
   letter-spacing: 0.04em;
 }
 
-/* Cooldown: a hatched face and a tag that names the wait. Cards keep their frame while they recharge. */
-.deck-card.disabled {
+/* Cooldown: a hatched face and a tag that names the wait. Cards keep their frame while they recharge.
+   Cosmic cards are passive, so they never show the hatch. */
+.deck-card.disabled:not([data-rarity='cosmic']) {
   background-image: repeating-linear-gradient(-45deg, var(--color-hatch) 0 6px, transparent 6px 14px);
-}
-
-.deck-card.disabled[data-rarity='cosmic'] {
-  background-color: var(--color-midnight-deep);
-  color: var(--color-paper);
-  filter: saturate(0.55);
-}
-
-.deck-card.disabled[data-rarity='cosmic'] .card-name {
-  color: var(--color-paper);
 }
 
 .deck-card.disabled .card-status:not(.ready) {
@@ -3006,6 +3007,17 @@ body {
   background: var(--color-ink);
   color: var(--color-paper);
   border-radius: 4px;
+}
+
+.deck-card.disabled[data-rarity='cosmic'] .card-status:not(.ready) {
+  background: var(--color-gold-light);
+  color: var(--color-ink);
+}
+
+/* Room between the text and the gold frame on narrow cards */
+.deck-card[data-rarity='rare'],
+.deck-card[data-rarity='cosmic'] {
+  padding-inline: 11px;
 }
 
 /* Keep the keyboard focus ring: the frame rules above must not hide it */
@@ -3133,3 +3145,16 @@ body {
 @keyframes vs-burst { from { scale: 0; rotate: -25deg; } }
 @keyframes vs-burst-out { to { scale: 0; opacity: 0; } }
 @keyframes vs-out { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The status tag on narrow battle cards stays on one line: "Passive", never "Pass / ive" */
+.deck-card.disabled .card-status:not(.ready) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .deck-card.disabled .card-status:not(.ready) {
+    padding: 1px 4px;
+    font-size: 0.58rem;
+  }
+}
