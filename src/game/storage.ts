@@ -1,13 +1,30 @@
 import { withRareCopies } from './cardStock';
 import { DEFAULT_HAND } from './cards';
+import { sanitizeUnlockedGear } from './gear';
 import { ITEM_KINDS, emptyEquipped, getItemById, itemIdByName } from './items';
 import type { ItemKind } from './items';
 import type { PlayerProgress, WorldCrime } from './types';
-import { sanitizeUnlockedGear } from './gear';
 
 const PROGRESS_KEY = 'gt_crimefighting_progress_v1';
 const DECK_KEY = 'gt_crimefighting_deck_v1';
 const WORLD_CRIMES_KEY = 'gt_crimefighting_world_crimes_v1';
+
+function loadJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function sanitizeBackpack(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -64,73 +81,45 @@ export function loadProgress(): PlayerProgress {
     achievements: [],
   };
 
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY);
-    if (!raw) return defaults;
-    const { cosmetics: legacyCosmetics, ...parsed } = JSON.parse(raw) as Partial<PlayerProgress> & { cosmetics?: unknown };
-    const backpack = migrateLegacyCosmetics(legacyCosmetics, sanitizeBackpack(parsed.backpack));
-    return {
-      ...defaults,
-      ...parsed,
-      backpack,
-      equipped: sanitizeEquipped(parsed.equipped, backpack),
-      eventSummons: parsed.eventSummons ?? {},
-      unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
-      rareCopies: withRareCopies(parsed),
-      unlockedGear: sanitizeUnlockedGear(parsed.unlockedGear),
-      defeatedVillains: Array.isArray(parsed.defeatedVillains) ? parsed.defeatedVillains : [],
-      achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
-    };
-  } catch {
-    return defaults;
-  }
+  const raw = loadJson<Partial<PlayerProgress> & { cosmetics?: unknown }>(PROGRESS_KEY);
+  if (!raw) return defaults;
+  const { cosmetics: legacyCosmetics, ...parsed } = raw;
+  const backpack = migrateLegacyCosmetics(legacyCosmetics, sanitizeBackpack(parsed.backpack));
+  return {
+    ...defaults,
+    ...parsed,
+    backpack,
+    equipped: sanitizeEquipped(parsed.equipped, backpack),
+    eventSummons: parsed.eventSummons ?? {},
+    unlockedCards: Array.isArray(parsed.unlockedCards) ? parsed.unlockedCards : [],
+    rareCopies: withRareCopies(parsed),
+    unlockedGear: sanitizeUnlockedGear(parsed.unlockedGear),
+    defeatedVillains: Array.isArray(parsed.defeatedVillains) ? parsed.defeatedVillains : [],
+    achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
+  };
 }
 
 export function saveProgress(progress: PlayerProgress): void {
-  try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  } catch {
-    // Ignore storage quota errors
-  }
+  saveJson(PROGRESS_KEY, progress);
 }
 
 export function loadEquippedDeck(): [string, string, string, string, string] {
-  try {
-    const raw = localStorage.getItem(DECK_KEY);
-    if (!raw) return [...DEFAULT_HAND] as [string, string, string, string, string];
-    const parsed = JSON.parse(raw) as string[];
-    if (!Array.isArray(parsed) || parsed.length !== 5 || new Set(parsed).size !== 5) {
-      return [...DEFAULT_HAND] as [string, string, string, string, string];
-    }
-    return parsed as [string, string, string, string, string];
-  } catch {
+  const parsed = loadJson<unknown>(DECK_KEY);
+  if (!Array.isArray(parsed) || parsed.length !== 5 || new Set(parsed).size !== 5) {
     return [...DEFAULT_HAND] as [string, string, string, string, string];
   }
+  return parsed as [string, string, string, string, string];
 }
 
 export function saveEquippedDeck(deck: [string, string, string, string, string]): void {
-  try {
-    localStorage.setItem(DECK_KEY, JSON.stringify(deck));
-  } catch {
-    // Ignore storage quota errors
-  }
+  saveJson(DECK_KEY, deck);
 }
 
 export function loadWorldCrimes(): WorldCrime[] {
-  try {
-    const raw = localStorage.getItem(WORLD_CRIMES_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as WorldCrime[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = loadJson<unknown>(WORLD_CRIMES_KEY);
+  return Array.isArray(parsed) ? (parsed as WorldCrime[]) : [];
 }
 
 export function saveWorldCrimes(crimes: WorldCrime[]): void {
-  try {
-    localStorage.setItem(WORLD_CRIMES_KEY, JSON.stringify(crimes));
-  } catch {
-    // Ignore storage quota errors
-  }
+  saveJson(WORLD_CRIMES_KEY, crimes);
 }

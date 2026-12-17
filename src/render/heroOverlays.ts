@@ -6,8 +6,9 @@ const INK = '#16120f';
 const PAPER = '#f4ecd8';
 
 type Ctx = CanvasRenderingContext2D;
+type Pt = [number, number];
 
-function poly(ctx: Ctx, pts: [number, number][]): void {
+export function poly(ctx: Ctx, pts: readonly Pt[]): void {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
   ctx.closePath();
@@ -33,38 +34,31 @@ function shadowed(ctx: Ctx, path: () => void, fill: string): void {
   paint(ctx, fill);
 }
 
+export function drawMaskEyes(ctx: Ctx, fill = PAPER): void {
+  ctx.fillStyle = fill;
+  poly(ctx, [[-14, -11], [-3, -9], [-13, -5]]);
+  ctx.fill();
+  poly(ctx, [[14, -11], [3, -9], [13, -5]]);
+  ctx.fill();
+}
+
+const CAPE_SHAPES: Record<string, readonly Pt[]> = {
+  short: [[-36, -34], [36, -34], [54, 22], [-54, 22]],
+  long: [[-36, -34], [36, -34], [60, 66], [-60, 66]],
+  tattered: [[-36, -34], [36, -34], [58, 66], [38, 52], [24, 70], [8, 54], [-8, 72], [-24, 54], [-40, 70], [-58, 66]],
+  pointed: [[-36, -34], [36, -34], [58, 40], [0, 76], [-58, 40]],
+  scarf: [[-30, -34], [30, -34], [34, -22], [-34, -22]],
+  wings: [[-30, -40], [-76, -62], [-70, -10], [-64, 30], [-30, 8]],
+};
+
 /** Drawn first so it sits behind the shield. */
 export function drawCape(ctx: Ctx, look: ItemLook): void {
-  const body = (): void => {
-    switch (look.shape) {
-      case 'short':
-        poly(ctx, [[-36, -34], [36, -34], [54, 22], [-54, 22]]);
-        break;
-      case 'long':
-        poly(ctx, [[-36, -34], [36, -34], [60, 66], [-60, 66]]);
-        break;
-      case 'tattered':
-        poly(ctx, [[-36, -34], [36, -34], [58, 66], [38, 52], [24, 70], [8, 54], [-8, 72], [-24, 54], [-40, 70], [-58, 66]]);
-        break;
-      case 'pointed':
-        poly(ctx, [[-36, -34], [36, -34], [58, 40], [0, 76], [-58, 40]]);
-        break;
-      case 'scarf':
-        poly(ctx, [[-30, -34], [30, -34], [34, -22], [-34, -22]]);
-        break;
-      case 'wings':
-        poly(ctx, [[-30, -40], [-76, -62], [-70, -10], [-64, 30], [-30, 8]]);
-        break;
-      default:
-        break;
-    }
-  };
-  if (!LOOK_KNOWN.cape.has(look.shape)) return;
-  shadowed(ctx, body, look.c1);
+  const pts = CAPE_SHAPES[look.shape];
+  if (!pts) return;
+  shadowed(ctx, () => poly(ctx, pts), look.c1);
   if (look.shape === 'wings') {
-    shadowed(ctx, () => poly(ctx, [[30, -40], [76, -62], [70, -10], [64, 30], [30, 8]]), look.c1);
-  }
-  if (look.shape === 'scarf') {
+    shadowed(ctx, () => poly(ctx, pts.map(([x, y]) => [-x, y] as Pt)), look.c1);
+  } else if (look.shape === 'scarf') {
     shadowed(ctx, () => poly(ctx, [[14, -24], [30, -24], [40, 40], [22, 36]]), look.c2);
   }
   ctx.strokeStyle = look.c2;
@@ -114,14 +108,20 @@ export function drawSuitPattern(ctx: Ctx, look: ItemLook, shield: () => void): v
       poly(ctx, [[6, -4], [-14, 26], [-2, 26], [-8, 48], [16, 16], [3, 16], [12, -4]]);
       ctx.fill();
       break;
-    default:
-      break;
   }
   ctx.restore();
 }
 
 export function drawHair(ctx: Ctx, look: ItemLook): void {
   const c1 = look.c1;
+  const arcCap = (r: number, a0: number, a1: number, tail: readonly Pt[]) =>
+    shadowed(ctx, () => {
+      ctx.beginPath();
+      ctx.arc(0, r === 26 ? -6 : -8, r, Math.PI * a0, Math.PI * a1);
+      tail.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.closePath();
+    }, c1);
+
   switch (look.shape) {
     case 'spikes':
       shadowed(ctx, () => poly(ctx, [[-20, -14], [-24, -34], [-12, -26], [-8, -42], [0, -28], [8, -42], [12, -26], [24, -34], [20, -14], [0, -24]]), c1);
@@ -130,49 +130,17 @@ export function drawHair(ctx: Ctx, look: ItemLook): void {
       shadowed(ctx, () => poly(ctx, [[-6, -24], [-8, -46], [0, -38], [8, -46], [6, -24]]), c1);
       break;
     case 'bob':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, -8, 24, Math.PI * 1.05, Math.PI * 1.95);
-        ctx.lineTo(24, 6);
-        ctx.lineTo(18, 6);
-        ctx.lineTo(16, -14);
-        ctx.lineTo(-16, -14);
-        ctx.lineTo(-18, 6);
-        ctx.lineTo(-24, 6);
-        ctx.closePath();
-      }, c1);
+      arcCap(24, 1.05, 1.95, [[24, 6], [18, 6], [16, -14], [-16, -14], [-18, 6], [-24, 6]]);
       break;
     case 'long':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, -8, 24, Math.PI * 1.05, Math.PI * 1.95);
-        ctx.lineTo(26, 34);
-        ctx.lineTo(16, 34);
-        ctx.lineTo(16, -14);
-        ctx.lineTo(-16, -14);
-        ctx.lineTo(-16, 34);
-        ctx.lineTo(-26, 34);
-        ctx.closePath();
-      }, c1);
+      arcCap(24, 1.05, 1.95, [[26, 34], [16, 34], [16, -14], [-16, -14], [-16, 34], [-26, 34]]);
       break;
     case 'ponytail':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, -8, 23, Math.PI * 1.05, Math.PI * 1.95);
-        ctx.lineTo(16, -14);
-        ctx.lineTo(-16, -14);
-        ctx.closePath();
-      }, c1);
+      arcCap(23, 1.05, 1.95, [[16, -14], [-16, -14]]);
       shadowed(ctx, () => poly(ctx, [[20, -22], [40, -20], [46, 4], [30, -6]]), c1);
       break;
     case 'hood':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, -6, 26, Math.PI * 0.95, Math.PI * 2.05);
-        ctx.lineTo(18, -12);
-        ctx.lineTo(-18, -12);
-        ctx.closePath();
-      }, c1);
+      arcCap(26, 0.95, 2.05, [[18, -12], [-18, -12]]);
       break;
     default:
       return;
@@ -186,30 +154,14 @@ export function drawHair(ctx: Ctx, look: ItemLook): void {
 }
 
 export function drawMask(ctx: Ctx, look: ItemLook): void {
-  const eyes = (): void => {
-    ctx.fillStyle = PAPER;
-    ctx.beginPath();
-    ctx.moveTo(-14, -11);
-    ctx.lineTo(-3, -9);
-    ctx.lineTo(-13, -5);
-    ctx.closePath();
-    ctx.moveTo(14, -11);
-    ctx.lineTo(3, -9);
-    ctx.lineTo(13, -5);
-    ctx.closePath();
-    ctx.fill();
-  };
   switch (look.shape) {
     case 'domino':
       shadowed(ctx, () => ctx.roundRect(-22, -16, 44, 14, 6), look.c1);
-      eyes();
+      drawMaskEyes(ctx);
       break;
     case 'full':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, -6, 20, 0, Math.PI * 2);
-      }, look.c1);
-      eyes();
+      shadowed(ctx, () => { ctx.beginPath(); ctx.arc(0, -6, 20, 0, Math.PI * 2); }, look.c1);
+      drawMaskEyes(ctx);
       break;
     case 'visor':
       shadowed(ctx, () => ctx.roundRect(-24, -17, 48, 11, 3), look.c1);
@@ -235,9 +187,7 @@ export function drawMask(ctx: Ctx, look: ItemLook): void {
       shadowed(ctx, () => poly(ctx, [[-18, -16], [-22, -44], [-8, -22]]), look.c1);
       shadowed(ctx, () => poly(ctx, [[18, -16], [22, -44], [8, -22]]), look.c1);
       shadowed(ctx, () => poly(ctx, [[-20, -16], [20, -16], [8, 14], [-8, 14]]), look.c1);
-      eyes();
-      break;
-    default:
+      drawMaskEyes(ctx);
       break;
   }
 }
@@ -254,10 +204,7 @@ export function drawWeapon(ctx: Ctx, look: ItemLook): void {
       ctx.fillRect(-66, 4, 18, 3);
       break;
     case 'shield':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(-58, 8, 18, 0, Math.PI * 2);
-      }, look.c1);
+      shadowed(ctx, () => { ctx.beginPath(); ctx.arc(-58, 8, 18, 0, Math.PI * 2); }, look.c1);
       ctx.strokeStyle = look.c2;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -266,74 +213,48 @@ export function drawWeapon(ctx: Ctx, look: ItemLook): void {
       break;
     case 'staff':
       shadowed(ctx, () => ctx.rect(-60, -40, 6, 88), look.c1);
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(-57, -46, 9, 0, Math.PI * 2);
-      }, look.c2);
+      shadowed(ctx, () => { ctx.beginPath(); ctx.arc(-57, -46, 9, 0, Math.PI * 2); }, look.c2);
       break;
     case 'hammer':
       shadowed(ctx, () => ctx.rect(-60, -18, 6, 70), look.c2);
       shadowed(ctx, () => ctx.roundRect(-72, -34, 30, 20, 4), look.c1);
       break;
     case 'disc':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(-58, 6, 17, 0, Math.PI * 2);
-      }, look.c1);
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(-58, 6, 6, 0, Math.PI * 2);
-      }, look.c2);
-      break;
-    default:
+      shadowed(ctx, () => { ctx.beginPath(); ctx.arc(-58, 6, 17, 0, Math.PI * 2); }, look.c1);
+      shadowed(ctx, () => { ctx.beginPath(); ctx.arc(-58, 6, 6, 0, Math.PI * 2); }, look.c2);
       break;
   }
 }
+
+const STAR_PTS: Pt[] = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 === 0 ? 10 : 4.5;
+  const a = -Math.PI / 2 + (i * Math.PI) / 5;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+});
+
+const BADGE_SHAPES: Record<string, readonly Pt[]> = {
+  star: STAR_PTS,
+  bolt: [[3, -11], [-7, 1], [-1, 1], [-4, 11], [7, -2], [1, -2]],
+  shield: [[-9, -9], [9, -9], [8, 3], [0, 11], [-8, 3]],
+  crest: [[0, -11], [10, -4], [7, 9], [0, 12], [-7, 9], [-10, -4]],
+  diamond: [[0, -11], [9, 0], [0, 11], [-9, 0]],
+};
 
 export function drawBadge(ctx: Ctx, look: ItemLook, cx = -29, cy = 10): void {
   ctx.save();
   ctx.translate(cx, cy);
-  switch (look.shape) {
-    case 'star': {
-      const pts: [number, number][] = [];
-      for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 10 : 4.5;
-        const a = -Math.PI / 2 + (i * Math.PI) / 5;
-        pts.push([Math.cos(a) * r, Math.sin(a) * r]);
-      }
-      shadowed(ctx, () => poly(ctx, pts), look.c1);
-      break;
-    }
-    case 'circle':
-      shadowed(ctx, () => {
-        ctx.beginPath();
-        ctx.arc(0, 0, 9, 0, Math.PI * 2);
-      }, look.c1);
-      ctx.fillStyle = look.c2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    case 'bolt':
-      shadowed(ctx, () => poly(ctx, [[3, -11], [-7, 1], [-1, 1], [-4, 11], [7, -2], [1, -2]]), look.c1);
-      break;
-    case 'shield':
-      shadowed(ctx, () => poly(ctx, [[-9, -9], [9, -9], [8, 3], [0, 11], [-8, 3]]), look.c1);
-      break;
-    case 'crest':
-      shadowed(ctx, () => poly(ctx, [[0, -11], [10, -4], [7, 9], [0, 12], [-7, 9], [-10, -4]]), look.c1);
+  if (look.shape === 'circle') {
+    shadowed(ctx, () => { ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); }, look.c1);
+    ctx.fillStyle = look.c2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (BADGE_SHAPES[look.shape]) {
+    shadowed(ctx, () => poly(ctx, BADGE_SHAPES[look.shape]), look.c1);
+    if (look.shape === 'crest') {
       ctx.fillStyle = look.c2;
       ctx.fillRect(-2, -5, 4, 12);
-      break;
-    case 'diamond':
-      shadowed(ctx, () => poly(ctx, [[0, -11], [9, 0], [0, 11], [-9, 0]]), look.c1);
-      break;
-    default:
-      break;
+    }
   }
   ctx.restore();
 }
-
-const LOOK_KNOWN = {
-  cape: new Set(['short', 'long', 'tattered', 'pointed', 'scarf', 'wings']),
-};

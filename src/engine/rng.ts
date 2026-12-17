@@ -34,15 +34,3 @@ export class SeededRNG {
     return arr[Math.floor(this.next() * arr.length)];
   }
 }
-
-export function getDailySeed(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `SHATTER-${y}-${m}-${d}`;
-}
-
-export function getRandomSeed(): string {
-  return `RND-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-}

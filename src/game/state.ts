@@ -17,30 +17,28 @@ import type {
 import { getVillainById, resolveVillainHand, type VillainTier } from './villains';
 import { chooseVillainSlot, gemMultiplier, predictHeroElement } from './villainAI';
 
-function createEmptyStatuses(): CombatantStatuses {
-  return {
-    flameOnTurns: 0,
-    overheatNext: false,
-    liquifiedCardIndex: null,
-    frostBreathNext: false,
-    iceBarrier: false,
-    puddleTurns: 0,
-    superSpeedRevealNext: false,
-    enrageBonusNext: 0,
-    regenNextTurn: 0,
-    thunderstormTurns: 0,
-    overchargeActive: false,
-    resuscitateTurns: 0,
-    banWarnings: 0,
-    zombies: 0,
-    ductTapeElement: null,
-    ductTapeTurns: 0,
-    exhaustedTurns: 0,
-    alienEggTurns: 0,
-    alienEggLastElement: null,
-    eggShieldTurns: 0,
-  };
-}
+const EMPTY_STATUSES: CombatantStatuses = {
+  flameOnTurns: 0,
+  overheatNext: false,
+  liquifiedCardIndex: null,
+  frostBreathNext: false,
+  iceBarrier: false,
+  puddleTurns: 0,
+  superSpeedRevealNext: false,
+  enrageBonusNext: 0,
+  regenNextTurn: 0,
+  thunderstormTurns: 0,
+  overchargeActive: false,
+  resuscitateTurns: 0,
+  banWarnings: 0,
+  zombies: 0,
+  ductTapeElement: null,
+  ductTapeTurns: 0,
+  exhaustedTurns: 0,
+  alienEggTurns: 0,
+  alienEggLastElement: null,
+  eggShieldTurns: 0,
+};
 
 function hasPassive(combatant: CombatantState, cardId: string): boolean {
   return combatant.hand.includes(cardId);
@@ -52,36 +50,21 @@ export function isSlotPlayable(
   slotIndex: number,
 ): { playable: boolean; reason?: string } {
   const card = getCardById(combatant.hand[slotIndex]);
+  const st = combatant.statuses;
   if (card.isPassive) return { playable: false, reason: 'Passive' };
-  if (combatant.cooldowns[slotIndex] > 0) {
-    return { playable: false, reason: `CD ${combatant.cooldowns[slotIndex]}` };
-  }
-  if (opponent.statuses.liquifiedCardIndex === slotIndex) {
-    return { playable: false, reason: 'Liquified' };
-  }
-  if (combatant.statuses.frostBreathNext && card.element !== 'fire') {
-    return { playable: false, reason: 'Fire Only' };
-  }
-  if (
-    combatant.statuses.ductTapeTurns > 0 &&
-    combatant.statuses.ductTapeElement === card.element
-  ) {
-    return { playable: false, reason: 'Taped' };
-  }
-  if (combatant.statuses.exhaustedTurns > 0 && card.element !== 'lightning') {
-    return { playable: false, reason: 'Exhausted' };
-  }
+  if (combatant.cooldowns[slotIndex] > 0) return { playable: false, reason: `CD ${combatant.cooldowns[slotIndex]}` };
+  if (opponent.statuses.liquifiedCardIndex === slotIndex) return { playable: false, reason: 'Liquified' };
+  if (st.frostBreathNext && card.element !== 'fire') return { playable: false, reason: 'Fire Only' };
+  if (st.ductTapeTurns > 0 && st.ductTapeElement === card.element) return { playable: false, reason: 'Taped' };
+  if (st.exhaustedTurns > 0 && card.element !== 'lightning') return { playable: false, reason: 'Exhausted' };
   return { playable: true };
 }
 
 export function getPlayableSlots(combatant: CombatantState, opponent: CombatantState): number[] {
-  const slots: number[] = [];
-  for (let i = 0; i < combatant.hand.length; i++) {
-    if (isSlotPlayable(combatant, opponent, i).playable) {
-      slots.push(i);
-    }
-  }
-  return slots;
+  return combatant.hand.reduce<number[]>((acc, _, i) => {
+    if (isSlotPlayable(combatant, opponent, i).playable) acc.push(i);
+    return acc;
+  }, []);
 }
 
 function pickVillainSlot(
@@ -119,19 +102,16 @@ export function createBattleState(
     maxHp: playerMaxHp,
     hand: [...playerHand],
     cooldowns: [0, 0, 0, 0, 0],
-    statuses: createEmptyStatuses(),
+    statuses: { ...EMPTY_STATUSES },
   };
-
   const villain: CombatantState = {
     name: template.name,
     hp: villainMaxHp,
     maxHp: villainMaxHp,
     hand: resolveVillainHand(template, rng),
     cooldowns: [0, 0, 0, 0, 0],
-    statuses: createEmptyStatuses(),
+    statuses: { ...EMPTY_STATUSES },
   };
-
-  const firstPending = pickVillainSlot(villain, player, rng, template.tier, []);
 
   return {
     crimeUid,
@@ -143,7 +123,7 @@ export function createBattleState(
     phase: 'fighting',
     player,
     villain,
-    villainPendingSlot: firstPending,
+    villainPendingSlot: pickVillainSlot(villain, player, rng, template.tier, []),
     villainSeenHistory: [],
     heroElementHistory: [],
     lastTurn: null,
@@ -166,10 +146,6 @@ function pushLog(state: BattleState, msg: string): void {
   if (state.log.length > 40) state.log.length = 40;
 }
 
-function addFloat(state: BattleState, x: number, y: number, text: string, color: string): void {
-  state.floatingTexts.push({ x, y, text, color, alpha: 1, vy: -32 });
-}
-
 interface CardPlaySpec {
   card: CardDef | null;
   slotIndex: number;
@@ -179,38 +155,18 @@ interface CardPlaySpec {
   reflectedByMirror: boolean;
 }
 
-function buildPlaySpec(
-  combatant: CombatantState,
-  slotIndex: number,
-  rng: SeededRNG,
-): CardPlaySpec {
+function buildPlaySpec(combatant: CombatantState, slotIndex: number, rng: SeededRNG): CardPlaySpec {
   if (slotIndex < 0 || slotIndex >= combatant.hand.length) {
-    return {
-      card: null,
-      slotIndex: -1,
-      element: null,
-      luckyDmg: 0,
-      countered: false,
-      reflectedByMirror: false,
-    };
+    return { card: null, slotIndex: -1, element: null, luckyDmg: 0, countered: false, reflectedByMirror: false };
   }
   const card = getCardById(combatant.hand[slotIndex]);
   let element: ElementType = card.element === 'cosmic' ? 'muscle' : card.element;
   let luckyDmg = 0;
-
   if (card.id === 'lucky_shot') {
     element = rng.pick(ELEMENT_LIST);
     luckyDmg = rng.int(0, 4);
   }
-
-  return {
-    card,
-    slotIndex,
-    element,
-    luckyDmg,
-    countered: false,
-    reflectedByMirror: false,
-  };
+  return { card, slotIndex, element, luckyDmg, countered: false, reflectedByMirror: false };
 }
 
 function applyIncomingDamage(
@@ -224,40 +180,30 @@ function applyIncomingDamage(
 ): number {
   if (rawDmg <= 0) return 0;
 
-  // Lunar Barrier (Cosmic): <= 25% HP, 25% chance to deflect
-  if (
-    hasPassive(target, 'lunar_barrier') &&
-    target.hp <= target.maxHp * 0.25 &&
-    rng.next() < 0.25
-  ) {
+  if (hasPassive(target, 'lunar_barrier') && target.hp <= target.maxHp * 0.25 && rng.next() < 0.25) {
     pushLog(state, `${target.name}'s Lunar Barrier deflected the hit!`);
     return 0;
   }
 
-  // Ice Barrier: blocks next hit unless Lightning pierces it
   if (target.statuses.iceBarrier) {
+    target.statuses.iceBarrier = false;
     if (attackElement === 'lightning') {
-      target.statuses.iceBarrier = false;
       pushLog(state, `Lightning pierced ${target.name}'s Ice Barrier!`);
     } else {
-      target.statuses.iceBarrier = false;
       pushLog(state, `${target.name}'s Ice Barrier blocked ${rawDmg} damage!`);
       return 0;
     }
   }
 
-  // Egg Shield: blocks 1 dmg attacks; >1 shatters it
   if (target.statuses.eggShieldTurns > 0) {
     if (rawDmg === 1) {
       pushLog(state, `${target.name}'s Egg Shield blocked 1 damage!`);
       return 0;
-    } else {
-      target.statuses.eggShieldTurns = 0;
-      pushLog(state, `${target.name}'s Egg Shield shattered!`);
     }
+    target.statuses.eggShieldTurns = 0;
+    pushLog(state, `${target.name}'s Egg Shield shattered!`);
   }
 
-  // g-Virus zombies absorb damage point by point; the rest hurts
   let dmg = rawDmg;
   if (target.statuses.zombies > 0) {
     const absorbed = Math.min(target.statuses.zombies, dmg);
@@ -267,31 +213,20 @@ function applyIncomingDamage(
     if (dmg <= 0) return 0;
   }
 
-  // Enrage block (1 dmg) handled via turn temp block passed in or statuses?
-  // Note: Enrage block 1 is applied at resolution before calling applyIncomingDamage.
-
   target.hp = Math.max(0, target.hp - dmg);
 
-  // Resuscitate: if lethal during next 3 turns, recover with 1 Life
   if (target.hp === 0 && target.statuses.resuscitateTurns > 0) {
     target.hp = 1;
     target.statuses.resuscitateTurns = 0;
     pushLog(state, `${target.name}'s Resuscitate revived them with 1 Life!`);
   }
 
-  // Visual feedback
   const isTargetVillain = target === state.villain;
-  if (isTargetVillain) {
-    state.villainFlashTimer = 0.25;
-    addFloat(state, 825, 130, `-${dmg}`, '#ffa8a8');
-  } else {
-    state.playerFlashTimer = 0.25;
-    addFloat(state, 275, 130, `-${dmg}`, '#ffa8a8');
-  }
+  if (isTargetVillain) state.villainFlashTimer = 0.25;
+  else state.playerFlashTimer = 0.25;
+  state.floatingTexts.push({ x: isTargetVillain ? 825 : 275, y: 130, text: `-${dmg}`, color: '#ffa8a8', alpha: 1, vy: -32 });
 
-  // Reactive triggers when damaged
   if (isDirectAttack && dmg > 0) {
-    // Muscle hit cancels Thunderstorm & Overcharge on target
     if (attackElement === 'muscle') {
       if (target.statuses.thunderstormTurns > 0) {
         target.statuses.thunderstormTurns = 0;
@@ -302,20 +237,14 @@ function applyIncomingDamage(
         pushLog(state, `Muscle hit ended ${target.name}'s Overcharge!`);
       }
     }
-
-    // Flame On! thorns
     if (target.statuses.flameOnTurns > 0 && attacker.hp > 0) {
       attacker.hp = Math.max(0, attacker.hp - 1);
       pushLog(state, `${target.name}'s Flame On! burned ${attacker.name} for 1!`);
     }
-
-    // Star Burst (Cosmic passive): >1 dmg at once -> attacker takes 1
     if (dmg > 1 && hasPassive(target, 'star_burst') && attacker.hp > 0) {
       attacker.hp = Math.max(0, attacker.hp - 1);
       pushLog(state, `${target.name}'s Star Burst retaliated for 1!`);
     }
-
-    // Life Harvest (Cosmic passive): attacker heals 1 whenever dealing >1 dmg
     if (dmg > 1 && hasPassive(attacker, 'life_harvest') && attacker.hp > 0) {
       attacker.hp = Math.min(attacker.maxHp, attacker.hp + 1);
       pushLog(state, `${attacker.name}'s Life Harvest healed 1 Life!`);
@@ -325,10 +254,7 @@ function applyIncomingDamage(
   return dmg;
 }
 
-/**
- * Protective effects take hold before any damage this turn, for both sides, because
- * both players choose at the same time. (Ice Barrier even says it blocks a hit this turn.)
- */
+/** Protective effects take hold before any damage this turn, for both sides. */
 function applyProtection(state: BattleState, caster: CombatantState, cardId: string): void {
   switch (cardId) {
     case 'flame_on':
@@ -356,9 +282,7 @@ function applyProtection(state: BattleState, caster: CombatantState, cardId: str
 }
 
 interface ExecOptions {
-  /** Protections were already applied for this turn. */
   protectionsApplied?: boolean;
-  /** Reflected cards only send their damage back; their other effects are dropped. */
   damageOnly?: boolean;
 }
 
@@ -385,22 +309,18 @@ function executeCardEffect(
     case 'ice_shards':
     case 'super_strength':
     case 'shocking_fist':
+    case 'frozen_mirror':
+    case 'atomic_backbreaker':
       baseDamage = 1;
       break;
     case 'incinerate':
       baseDamage = opponentSpec.element === 'muscle' ? 2 : 1;
       break;
-    case 'flame_on':
-      enrageApplies = false;
-      break;
     case 'liquify':
       baseDamage = 1;
       if (!quiet && opponentSpec.slotIndex >= 0) {
         caster.statuses.liquifiedCardIndex = opponentSpec.slotIndex;
-        pushLog(
-          state,
-          `${caster.name}'s Liquify removed ${opponent.name}'s ${opponentSpec.card?.name}!`,
-        );
+        pushLog(state, `${caster.name}'s Liquify removed ${opponent.name}'s ${opponentSpec.card?.name}!`);
       }
       break;
     case 'overheat':
@@ -417,18 +337,12 @@ function executeCardEffect(
       }
       enrageApplies = false;
       break;
-    case 'ice_barrier':
-      enrageApplies = false;
-      break;
     case 'puddle':
       if (!quiet) {
         caster.statuses.puddleTurns = 3;
         pushLog(state, `${caster.name} created a Puddle for 3 turns.`);
       }
       enrageApplies = false;
-      break;
-    case 'frozen_mirror':
-      baseDamage = 1;
       break;
     case 'super_speed':
       baseDamage = 1;
@@ -446,9 +360,7 @@ function executeCardEffect(
       break;
     case 'crush':
       baseDamage = opponentSpec.element === 'lightning' ? 3 : 0;
-      if (baseDamage === 0) {
-        pushLog(state, `${caster.name}'s Crush missed (not Lightning).`);
-      }
+      if (baseDamage === 0) pushLog(state, `${caster.name}'s Crush missed (not Lightning).`);
       enrageApplies = baseDamage > 0;
       break;
     case 'regeneration':
@@ -476,19 +388,13 @@ function executeCardEffect(
     case 'megawatt_pulse':
       baseDamage = 2;
       break;
-    case 'resuscitate':
-      enrageApplies = false;
-      break;
     case 'death_ray':
       baseDamage = 3;
       break;
     case 'ban_hammer':
       if (!quiet) {
         opponent.statuses.banWarnings += 1;
-        pushLog(
-          state,
-          `${caster.name}'s Ban Hammer gave ${opponent.name} Warning ${opponent.statuses.banWarnings}/3!`,
-        );
+        pushLog(state, `${caster.name}'s Ban Hammer gave ${opponent.name} Warning ${opponent.statuses.banWarnings}/3!`);
         if (opponent.statuses.banWarnings >= 3) {
           opponent.hp = 0;
           pushLog(state, `BAN HAMMER! ${opponent.name} was banned from the battle!`);
@@ -496,22 +402,13 @@ function executeCardEffect(
       }
       enrageApplies = false;
       break;
-    case 'g_virus':
-      enrageApplies = false;
-      break;
     case 'duct_tape':
       if (!quiet && opponentSpec.element) {
         opponent.statuses.ductTapeElement = opponentSpec.element;
         opponent.statuses.ductTapeTurns = 3;
-        pushLog(
-          state,
-          `${caster.name}'s Duct Tape blocked ${opponent.name}'s ${ELEMENTS[opponentSpec.element].label} for 3 turns!`,
-        );
+        pushLog(state, `${caster.name}'s Duct Tape blocked ${opponent.name}'s ${ELEMENTS[opponentSpec.element].label} for 3 turns!`);
       }
       enrageApplies = false;
-      break;
-    case 'atomic_backbreaker':
-      baseDamage = 1;
       break;
     case 'pineapple_spear':
       baseDamage = 3;
@@ -528,26 +425,18 @@ function executeCardEffect(
       }
       enrageApplies = false;
       break;
-    case 'egg_shield':
-      enrageApplies = false;
-      break;
     case 'lucky_shot':
       baseDamage = spec.luckyDmg;
-      if (baseDamage === 0) {
-        pushLog(state, `${caster.name}'s Lucky Shot rolled 0 damage!`);
-      }
+      if (baseDamage === 0) pushLog(state, `${caster.name}'s Lucky Shot rolled 0 damage!`);
       enrageApplies = baseDamage > 0;
       break;
+    default:
+      enrageApplies = false;
   }
 
-  // Element & buff damage bonuses
   if (baseDamage > 0) {
-    if (spec.element === 'fire' && caster.statuses.overheatNext) {
-      baseDamage += 1;
-    }
-    if (spec.element === 'lightning' && caster.statuses.overchargeActive) {
-      baseDamage += 1;
-    }
+    if (spec.element === 'fire' && caster.statuses.overheatNext) baseDamage += 1;
+    if (spec.element === 'lightning' && caster.statuses.overchargeActive) baseDamage += 1;
     if (enrageApplies && caster.statuses.enrageBonusNext > 0) {
       baseDamage += caster.statuses.enrageBonusNext;
       caster.statuses.enrageBonusNext = 0;
@@ -555,24 +444,14 @@ function executeCardEffect(
     baseDamage = Math.max(0, baseDamage - opponentEnrageBlock);
   }
 
-  const dealt = applyIncomingDamage(
-    state,
-    opponent,
-    caster,
-    baseDamage,
-    spec.element,
-    true,
-    rng,
-  );
+  const dealt = applyIncomingDamage(state, opponent, caster, baseDamage, spec.element, true, rng);
 
-  // Atomic Backbreaker follow-up with random non-passive card from hand
   if (card.id === 'atomic_backbreaker' && !quiet && opponent.hp > 0) {
     const others = caster.hand
       .map((id, idx) => ({ id, idx }))
       .filter((x) => x.idx !== spec.slotIndex && !getCardById(x.id).isPassive);
     if (others.length > 0) {
-      const follow = rng.pick(others);
-      const followSpec = buildPlaySpec(caster, follow.idx, rng);
+      const followSpec = buildPlaySpec(caster, rng.pick(others).idx, rng);
       pushLog(state, `Atomic Backbreaker followed up with ${followSpec.card?.name}!`);
       executeCardEffect(state, caster, opponent, followSpec, opponentSpec, 0, rng);
     }
@@ -581,6 +460,15 @@ function executeCardEffect(
   return dealt;
 }
 
+const TURN_COUNTERS = [
+  'flameOnTurns',
+  'puddleTurns',
+  'thunderstormTurns',
+  'resuscitateTurns',
+  'alienEggTurns',
+  'eggShieldTurns',
+] as const;
+
 export function playTurn(
   state: BattleState,
   playerSlotIndex: number,
@@ -588,40 +476,31 @@ export function playTurn(
   rng: SeededRNG,
 ): BattleState['phase'] {
   if (state.phase !== 'fighting') return state.phase;
-
   sfx.playShoot();
 
   const p = state.player;
   const v = state.villain;
   const heroHpBefore = p.hp;
   const villainHpBefore = v.hp;
+  const sides = [[p, v], [v, p]] as const;
 
-  // 1. Start-of-turn upkeep (Regeneration, Zombies, Thunderstorm)
-  if (p.statuses.regenNextTurn > 0) {
-    p.hp = Math.min(p.maxHp, p.hp + p.statuses.regenNextTurn);
-    pushLog(state, `Hero healed ${p.statuses.regenNextTurn} from Regeneration.`);
-    p.statuses.regenNextTurn = 0;
+  // 1. Start-of-turn upkeep
+  for (const c of [p, v]) {
+    if (c.statuses.regenNextTurn > 0) {
+      c.hp = Math.min(c.maxHp, c.hp + c.statuses.regenNextTurn);
+      pushLog(state, `${c.name} healed ${c.statuses.regenNextTurn} from Regeneration.`);
+      c.statuses.regenNextTurn = 0;
+    }
   }
-  if (v.statuses.regenNextTurn > 0) {
-    v.hp = Math.min(v.maxHp, v.hp + v.statuses.regenNextTurn);
-    pushLog(state, `${v.name} healed ${v.statuses.regenNextTurn} from Regeneration.`);
-    v.statuses.regenNextTurn = 0;
-  }
-  if (p.statuses.zombies > 0) {
-    applyIncomingDamage(state, v, p, p.statuses.zombies, 'muscle', false, rng);
-    pushLog(state, `Hero's zombies dealt ${p.statuses.zombies} damage!`);
-  }
-  if (v.statuses.zombies > 0) {
-    applyIncomingDamage(state, p, v, v.statuses.zombies, 'muscle', false, rng);
-    pushLog(state, `${v.name}'s zombies dealt ${v.statuses.zombies} damage!`);
-  }
-  if (p.statuses.thunderstormTurns > 0) {
-    applyIncomingDamage(state, v, p, 1, 'lightning', false, rng);
-    pushLog(state, `Hero's Thunderstorm zapped ${v.name} for 1!`);
-  }
-  if (v.statuses.thunderstormTurns > 0) {
-    applyIncomingDamage(state, p, v, 1, 'lightning', false, rng);
-    pushLog(state, `${v.name}'s Thunderstorm zapped Hero for 1!`);
+  for (const [c, foe] of sides) {
+    if (c.statuses.zombies > 0) {
+      applyIncomingDamage(state, foe, c, c.statuses.zombies, 'muscle', false, rng);
+      pushLog(state, `${c.name}'s zombies dealt ${c.statuses.zombies} damage!`);
+    }
+    if (c.statuses.thunderstormTurns > 0) {
+      applyIncomingDamage(state, foe, c, 1, 'lightning', false, rng);
+      pushLog(state, `${c.name}'s Thunderstorm zapped ${foe.name} for 1!`);
+    }
   }
 
   if (p.hp <= 0 || v.hp <= 0) {
@@ -629,179 +508,116 @@ export function playTurn(
     return state.phase;
   }
 
-  // 2. Build card specs
+  // 2. Build card specs, clear exhaustion, record history & projectiles
   const pSpec = buildPlaySpec(p, playerSlotIndex, rng);
   const vSpec = buildPlaySpec(v, state.villainPendingSlot, rng);
 
-  // Pineapple Spear second wind check
-  if (p.statuses.exhaustedTurns > 0 && pSpec.element === 'lightning') {
-    pushLog(state, `Hero caught a Second Wind with Lightning!`);
+  for (const [c, spec] of [[p, pSpec], [v, vSpec]] as const) {
+    if (c.statuses.exhaustedTurns > 0 && spec.element === 'lightning') {
+      pushLog(state, `${c.name} caught a Second Wind with Lightning!`);
+    }
+    c.statuses.exhaustedTurns = 0;
+    if (spec.element && spec.card) {
+      state.projectiles.push({ from: c === p ? 'player' : 'villain', element: spec.element, label: spec.card.name, progress: 0 });
+    }
   }
-  p.statuses.exhaustedTurns = 0;
-  if (v.statuses.exhaustedTurns > 0 && vSpec.element === 'lightning') {
-    pushLog(state, `${v.name} caught a Second Wind with Lightning!`);
-  }
-  v.statuses.exhaustedTurns = 0;
 
   if (pSpec.element) {
     state.heroElementHistory.push(pSpec.element);
     if (state.heroElementHistory.length > 6) state.heroElementHistory.shift();
   }
-
   if (vSpec.card && vSpec.element) {
     state.villainSeenHistory.push(`${vSpec.card.name} (${ELEMENTS[vSpec.element].label})`);
     if (state.villainSeenHistory.length > 6) state.villainSeenHistory.shift();
   }
 
-  // Projectiles for visual polish
-  if (pSpec.element && pSpec.card) {
-    state.projectiles.push({
-      from: 'player',
-      element: pSpec.element,
-      label: pSpec.card.name,
-      progress: 0,
-    });
-  }
-  if (vSpec.element && vSpec.card) {
-    state.projectiles.push({
-      from: 'villain',
-      element: vSpec.element,
-      label: vSpec.card.name,
-      progress: 0,
-    });
-  }
-
   // 3. Puddle & Alien Egg triggers on played element
-  if (vSpec.element === 'lightning' && p.statuses.puddleTurns > 0) {
-    applyIncomingDamage(state, v, p, 1, 'ice', false, rng);
-    pushLog(state, `Puddle shocked ${v.name} for 1!`);
-  }
-  if (pSpec.element === 'lightning' && v.statuses.puddleTurns > 0) {
-    applyIncomingDamage(state, p, v, 1, 'ice', false, rng);
-    pushLog(state, `${v.name}'s Puddle shocked Hero for 1!`);
-  }
-
-  if (p.statuses.alienEggTurns > 0 && vSpec.element) {
-    if (p.statuses.alienEggLastElement === vSpec.element) {
-      p.statuses.alienEggTurns = 0;
-      applyIncomingDamage(state, v, p, 5, 'ice', false, rng);
-      pushLog(state, `ALIEN EGG BURST! ${v.name} took 5 damage!`);
-    } else {
-      p.statuses.alienEggLastElement = vSpec.element;
+  for (const [owner, foe, foeSpec] of [[p, v, vSpec], [v, p, pSpec]] as const) {
+    if (foeSpec.element === 'lightning' && owner.statuses.puddleTurns > 0) {
+      applyIncomingDamage(state, foe, owner, 1, 'ice', false, rng);
+      pushLog(state, `${owner === p ? 'Puddle' : `${owner.name}'s Puddle`} shocked ${foe.name} for 1!`);
     }
-  }
-  if (v.statuses.alienEggTurns > 0 && pSpec.element) {
-    if (v.statuses.alienEggLastElement === pSpec.element) {
-      v.statuses.alienEggTurns = 0;
-      applyIncomingDamage(state, p, v, 5, 'ice', false, rng);
-      pushLog(state, `${v.name}'s ALIEN EGG BURST! Hero took 5 damage!`);
-    } else {
-      v.statuses.alienEggLastElement = pSpec.element;
+    if (owner.statuses.alienEggTurns > 0 && foeSpec.element) {
+      if (owner.statuses.alienEggLastElement === foeSpec.element) {
+        owner.statuses.alienEggTurns = 0;
+        applyIncomingDamage(state, foe, owner, 5, 'ice', false, rng);
+        pushLog(state, `${owner === p ? '' : `${owner.name}'s `}ALIEN EGG BURST! ${foe.name} took 5 damage!`);
+      } else {
+        owner.statuses.alienEggLastElement = foeSpec.element;
+      }
     }
   }
 
   // 4. Determine element countering & Frozen Mirror
   if (pSpec.element && vSpec.element) {
     const res = compareElements(pSpec.element, vSpec.element);
-    // Frozen Mirror reflects a Fire card instead of countering it, so a reflection is
-    // not a counter: Nebula Gas and Comet Strike do not react to it.
-    if (res === 'advantage') {
-      if (pSpec.card?.id === 'frozen_mirror' && vSpec.element === 'fire') {
-        vSpec.reflectedByMirror = true;
-      } else if (!(vSpec.element === 'fire' && v.statuses.overheatNext && pSpec.element === 'ice')) {
-        vSpec.countered = true;
+    if (res !== 'clash') {
+      const [winSpec, loser, loseSpec] = res === 'advantage' ? [pSpec, v, vSpec] : [vSpec, p, pSpec];
+      if (winSpec.card?.id === 'frozen_mirror' && loseSpec.element === 'fire') {
+        loseSpec.reflectedByMirror = true;
+      } else if (loseSpec.element === 'fire' && loser.statuses.overheatNext && winSpec.element === 'ice') {
+        pushLog(state, `${loser.name}'s Overheat prevented Ice counter!`);
       } else {
-        pushLog(state, `${v.name}'s Overheat prevented Ice counter!`);
-      }
-    } else if (res === 'disadvantage') {
-      if (vSpec.card?.id === 'frozen_mirror' && pSpec.element === 'fire') {
-        pSpec.reflectedByMirror = true;
-      } else if (!(pSpec.element === 'fire' && p.statuses.overheatNext && vSpec.element === 'ice')) {
-        pSpec.countered = true;
-      } else {
-        pushLog(state, `Hero's Overheat prevented Ice counter!`);
+        loseSpec.countered = true;
       }
     }
   }
 
-  // Nebula Gas (Cosmic passive): 25% chance countered card still works
-  if (pSpec.countered && hasPassive(p, 'nebula_gas') && rng.next() < 0.25) {
-    pSpec.countered = false;
-    pushLog(state, `Hero's Nebula Gas bypassed the counter!`);
+  for (const [c, spec] of [[p, pSpec], [v, vSpec]] as const) {
+    if (spec.countered && hasPassive(c, 'nebula_gas') && rng.next() < 0.25) {
+      spec.countered = false;
+      pushLog(state, `${c.name}'s Nebula Gas bypassed the counter!`);
+    }
   }
-  if (vSpec.countered && hasPassive(v, 'nebula_gas') && rng.next() < 0.25) {
-    vSpec.countered = false;
-    pushLog(state, `${v.name}'s Nebula Gas bypassed the counter!`);
-  }
-
-  // Comet Strike (Cosmic passive): 25% chance for +1 extra dmg when countering
-  if (vSpec.countered && hasPassive(p, 'comet_strike') && rng.next() < 0.25) {
-    applyIncomingDamage(state, v, p, 1, pSpec.element, false, rng);
-    pushLog(state, `Hero's Comet Strike dealt +1 bonus damage!`);
-  }
-  if (pSpec.countered && hasPassive(v, 'comet_strike') && rng.next() < 0.25) {
-    applyIncomingDamage(state, p, v, 1, vSpec.element, false, rng);
-    pushLog(state, `${v.name}'s Comet Strike dealt +1 bonus damage!`);
+  for (const [c, foe, spec, foeSpec] of [[p, v, pSpec, vSpec], [v, p, vSpec, pSpec]] as const) {
+    if (foeSpec.countered && hasPassive(c, 'comet_strike') && rng.next() < 0.25) {
+      applyIncomingDamage(state, foe, c, 1, spec.element, false, rng);
+      pushLog(state, `${c.name}'s Comet Strike dealt +1 bonus damage!`);
+    }
   }
 
-  // Pre-compute Enrage 1-dmg blocks for this turn
   const pEnrageBlock = !pSpec.countered && !pSpec.reflectedByMirror && pSpec.card?.id === 'enrage' ? 1 : 0;
   const vEnrageBlock = !vSpec.countered && !vSpec.reflectedByMirror && vSpec.card?.id === 'enrage' ? 1 : 0;
 
-  // Tick existing turn-based statuses BEFORE applying this turn's new card effects
-  const tickTurns = (s: CombatantStatuses) => {
-    if (s.flameOnTurns > 0) s.flameOnTurns -= 1;
-    if (s.puddleTurns > 0) s.puddleTurns -= 1;
-    if (s.thunderstormTurns > 0) s.thunderstormTurns -= 1;
-    if (s.resuscitateTurns > 0) s.resuscitateTurns -= 1;
+  for (const s of [p.statuses, v.statuses]) {
+    for (const k of TURN_COUNTERS) if (s[k] > 0) s[k] -= 1;
     if (s.ductTapeTurns > 0) {
       s.ductTapeTurns -= 1;
       if (s.ductTapeTurns === 0) s.ductTapeElement = null;
     }
-    if (s.alienEggTurns > 0) s.alienEggTurns -= 1;
-    if (s.eggShieldTurns > 0) s.eggShieldTurns -= 1;
-  };
-  tickTurns(p.statuses);
-  tickTurns(v.statuses);
+  }
 
   // 5. Protections first (both sides), then every card's effect
   const pBlocked = pSpec.countered || pSpec.reflectedByMirror;
   const vBlocked = vSpec.countered || vSpec.reflectedByMirror;
   if (!pBlocked && pSpec.card) applyProtection(state, p, pSpec.card.id);
   if (!vBlocked && vSpec.card) applyProtection(state, v, vSpec.card.id);
-  const done: ExecOptions = { protectionsApplied: true };
 
-  if (!pBlocked) {
-    executeCardEffect(state, p, v, pSpec, vSpec, vEnrageBlock, rng, done);
-    if (vSpec.reflectedByMirror && vSpec.card) {
-      pushLog(state, `Hero's Frozen Mirror reflected ${vSpec.card.name} back!`);
-      executeCardEffect(state, p, v, vSpec, pSpec, 0, rng, { damageOnly: true });
+  const resolveSide = (
+    actor: CombatantState,
+    foe: CombatantState,
+    spec: CardPlaySpec,
+    foeSpec: CardPlaySpec,
+    foeEnrageBlock: number,
+    blocked: boolean,
+  ): void => {
+    if (!blocked) {
+      executeCardEffect(state, actor, foe, spec, foeSpec, foeEnrageBlock, rng, { protectionsApplied: true });
+      if (foeSpec.reflectedByMirror && foeSpec.card) {
+        pushLog(state, `${actor.name}'s Frozen Mirror reflected ${foeSpec.card.name} back!`);
+        executeCardEffect(state, actor, foe, foeSpec, spec, 0, rng, { damageOnly: true });
+      }
+    } else if (!spec.reflectedByMirror && spec.card?.id === 'pineapple_spear') {
+      applyIncomingDamage(state, foe, actor, 1, 'lightning', true, rng);
+      pushLog(state, `${actor.name}'s Pineapple Spear was countered, still dealt 1 damage!`);
+    } else if (!spec.reflectedByMirror && spec.card) {
+      pushLog(state, `${actor.name}'s ${spec.card.name} was countered!`);
     }
-  } else if (pSpec.reflectedByMirror) {
-    // reflected: handled by the opponent's Frozen Mirror below
-  } else if (pSpec.card?.id === 'pineapple_spear') {
-    applyIncomingDamage(state, v, p, 1, 'lightning', true, rng);
-    pushLog(state, `Hero's Pineapple Spear was countered, still dealt 1 damage!`);
-  } else if (pSpec.card) {
-    pushLog(state, `Hero's ${pSpec.card.name} was countered!`);
-  }
+  };
 
-  if (!vBlocked) {
-    executeCardEffect(state, v, p, vSpec, pSpec, pEnrageBlock, rng, done);
-    if (pSpec.reflectedByMirror && pSpec.card) {
-      pushLog(state, `${v.name}'s Frozen Mirror reflected ${pSpec.card.name} back!`);
-      executeCardEffect(state, v, p, pSpec, vSpec, 0, rng, { damageOnly: true });
-    }
-  } else if (vSpec.reflectedByMirror) {
-    // reflected: handled by the opponent's Frozen Mirror above
-  } else if (vSpec.card?.id === 'pineapple_spear') {
-    applyIncomingDamage(state, p, v, 1, 'lightning', true, rng);
-    pushLog(state, `${v.name}'s Pineapple Spear was countered, still dealt 1 damage!`);
-  } else if (vSpec.card) {
-    pushLog(state, `${v.name}'s ${vSpec.card.name} was countered!`);
-  }
+  resolveSide(p, v, pSpec, vSpec, vEnrageBlock, pBlocked);
+  resolveSide(v, p, vSpec, pSpec, pEnrageBlock, vBlocked);
 
-  // Callout & Latest action summary
   const pName = pSpec.card?.name ?? 'Pass';
   const vName = vSpec.card?.name ?? 'Pass';
   state.latestAction = `Turn ${state.turn}: Hero [${pName}] vs ${v.name} [${vName}]`;
@@ -816,6 +632,7 @@ export function playTurn(
     heroLost: Math.max(0, heroHpBefore - p.hp),
     villainLost: Math.max(0, villainHpBefore - v.hp),
   };
+
   if (pSpec.reflectedByMirror !== vSpec.reflectedByMirror) {
     state.callout = 'REFLECTED!';
     state.calloutColor = '#69db7c';
@@ -836,38 +653,19 @@ export function playTurn(
   }
   state.calloutTimer = 0.9;
 
-  // 6. Tick cooldowns & end-of-turn status durations
+  // 6. Tick cooldowns & clear 1-turn flags
   for (let i = 0; i < 5; i++) {
     if (p.cooldowns[i] > 0) p.cooldowns[i] -= 1;
     if (v.cooldowns[i] > 0) v.cooldowns[i] -= 1;
   }
-  if (pSpec.slotIndex >= 0 && pSpec.card) {
-    p.cooldowns[pSpec.slotIndex] = pSpec.card.cooldown;
-  }
-  if (vSpec.slotIndex >= 0 && vSpec.card) {
-    v.cooldowns[vSpec.slotIndex] = vSpec.card.cooldown;
-  }
+  if (pSpec.slotIndex >= 0 && pSpec.card) p.cooldowns[pSpec.slotIndex] = pSpec.card.cooldown;
+  if (vSpec.slotIndex >= 0 && vSpec.card) v.cooldowns[vSpec.slotIndex] = vSpec.card.cooldown;
 
-  // Clear 1-turn flags (unless just applied this turn—handled cleanly by checking if they played Frost Breath/Overheat)
-  if (vBlocked || vSpec.card?.id !== 'frost_breath') {
-    p.statuses.frostBreathNext = false;
+  for (const [actor, foe, spec, blocked] of [[p, v, pSpec, pBlocked], [v, p, vSpec, vBlocked]] as const) {
+    if (blocked || spec.card?.id !== 'frost_breath') foe.statuses.frostBreathNext = false;
+    if (blocked || spec.card?.id !== 'overheat') actor.statuses.overheatNext = false;
+    if (blocked || spec.card?.id !== 'super_speed') actor.statuses.superSpeedRevealNext = false;
   }
-  if (pBlocked || pSpec.card?.id !== 'frost_breath') {
-    v.statuses.frostBreathNext = false;
-  }
-  if (pBlocked || pSpec.card?.id !== 'overheat') {
-    p.statuses.overheatNext = false;
-  }
-  if (vBlocked || vSpec.card?.id !== 'overheat') {
-    v.statuses.overheatNext = false;
-  }
-  if (pBlocked || pSpec.card?.id !== 'super_speed') {
-    p.statuses.superSpeedRevealNext = false;
-  }
-  if (vBlocked || vSpec.card?.id !== 'super_speed') {
-    v.statuses.superSpeedRevealNext = false;
-  }
-  // Two Super Speeds at once: both still hit, but both are equally fast, so neither can see ahead.
   if (!pBlocked && !vBlocked && pSpec.card?.id === 'super_speed' && vSpec.card?.id === 'super_speed') {
     p.statuses.superSpeedRevealNext = false;
     v.statuses.superSpeedRevealNext = false;
@@ -881,12 +679,14 @@ export function playTurn(
   return state.phase;
 }
 
-export function fleeBattle(state: BattleState, progress?: PlayerProgress): void {
-  if (state.phase !== 'fighting') return;
-  state.phase = 'fled';
-  const usedUpCards = progress ? consumeRareCards(progress, state.player.hand) : [];
-  state.summary = {
-    outcome: 'fled',
+function endSummary(
+  state: BattleState,
+  outcome: BattleResultSummary['outcome'],
+  usedUpCards: string[],
+  extra: Partial<BattleResultSummary> = {},
+): BattleResultSummary {
+  return {
+    outcome,
     villainId: state.villainId,
     villainName: state.villainName,
     villainTier: state.villainTier,
@@ -897,138 +697,93 @@ export function fleeBattle(state: BattleState, progress?: PlayerProgress): void 
     itemDrops: [],
     newAchievements: [],
     usedUpCards,
+    ...extra,
   };
 }
 
-function finalizeBattleIfEnded(
-  state: BattleState,
-  progress: PlayerProgress,
-  rng: SeededRNG,
-): void {
+export function fleeBattle(state: BattleState, progress?: PlayerProgress): void {
+  if (state.phase !== 'fighting') return;
+  state.phase = 'fled';
+  state.summary = endSummary(state, 'fled', progress ? consumeRareCards(progress, state.player.hand) : []);
+}
+
+function finalizeBattleIfEnded(state: BattleState, progress: PlayerProgress, rng: SeededRNG): void {
   if (state.villain.hp <= 0) {
     state.phase = 'victory';
     sfx.playVictory();
-    // The cards in the hand are used up first, so a rare card dropped by this win is kept.
+    // Consume hand rare cards first so a rare card dropped by this win is kept.
     const usedUpCards = consumeRareCards(progress, state.player.hand);
     state.summary = { ...grantVictoryRewards(state, progress, rng), usedUpCards };
   } else if (state.player.hp <= 0) {
     state.phase = 'defeat';
     sfx.playBackfire();
-    const usedUpCards = consumeRareCards(progress, state.player.hand);
-    state.summary = {
-      outcome: 'defeat',
-      villainId: state.villainId,
-      villainName: state.villainName,
-      villainTier: state.villainTier,
-      turns: state.turn - 1,
-      xpGained: 0,
-      gemsGained: 0,
-      drops: [],
-      itemDrops: [],
-      newAchievements: [],
-      usedUpCards,
-    };
+    state.summary = endSummary(state, 'defeat', consumeRareCards(progress, state.player.hand));
   }
 }
 
-export function grantVictoryRewards(
-  state: BattleState,
-  progress: PlayerProgress,
-  rng: SeededRNG,
-): BattleResultSummary {
+export function grantVictoryRewards(state: BattleState, progress: PlayerProgress, rng: SeededRNG): BattleResultSummary {
   const template = getVillainById(state.villainId);
   const xpGained = template.xpReward + (progress.equippedMask ? 200 : 0);
-  const baseGems = Math.round(rng.pick([100, 200, 500]) * gemMultiplier(template.tier));
-  const gemsGained = baseGems + (progress.equippedBurger ? 100 : 0);
+  const gemsGained = Math.round(rng.pick([100, 200, 500]) * gemMultiplier(template.tier)) + (progress.equippedBurger ? 100 : 0);
 
   progress.xp += xpGained;
   progress.gems += gemsGained;
   progress.wins += 1;
-  if (!progress.defeatedVillains.includes(template.id)) {
-    progress.defeatedVillains.push(template.id);
-  }
+  if (!progress.defeatedVillains.includes(template.id)) progress.defeatedVillains.push(template.id);
 
   const drops: string[] = [];
-
-  // Chance for Henchman drop
   if (rng.next() < 0.35) {
     progress.henchmen += 1;
     drops.push('Henchman (+1)');
   }
-
-  // Rare card drop
-  // Rare cards are one-use, so the first win always drops a copy and later wins often do.
-  if (template.rareDropCardId) {
-    const first = !progress.unlockedCards.includes(template.rareDropCardId);
-    if (first || rng.next() < 0.5) {
-      addRareCopy(progress, template.rareDropCardId);
-      drops.push(`Rare Card: ${getCardById(template.rareDropCardId).name}`);
-    }
+  if (template.rareDropCardId && (!progress.unlockedCards.includes(template.rareDropCardId) || rng.next() < 0.5)) {
+    addRareCopy(progress, template.rareDropCardId);
+    drops.push(`Rare Card: ${getCardById(template.rareDropCardId).name}`);
   }
 
-  // Item drops go to the backpack
   const itemDrops = rollVictoryItems(rng, template.tier, template.exclusiveCosmetics).map((id) => addItem(progress, id));
 
-  // Achievements check
   const newAchievements: string[] = [];
   const unlockAch = (id: string) => {
-    if (!progress.achievements.includes(id)) {
-      progress.achievements.push(id);
-      const found = ACHIEVEMENTS.find((a) => a.id === id);
-      if (found) newAchievements.push(found.name);
-    }
+    if (progress.achievements.includes(id)) return;
+    progress.achievements.push(id);
+    const found = ACHIEVEMENTS.find((a) => a.id === id);
+    if (found) newAchievements.push(found.name);
   };
 
   for (const def of unlockCollectionAchievements(progress)) newAchievements.push(def.name);
 
   unlockAch('crime_fighter');
   if (progress.wins >= 100) unlockAch('savior_of_the_city');
-  if (
-    progress.defeatedVillains.includes('almighty_seth') &&
-    progress.defeatedVillains.includes('devil_ham')
-  ) {
+  if (progress.defeatedVillains.includes('almighty_seth') && progress.defeatedVillains.includes('devil_ham')) {
     unlockAch('hacked_the_server');
   }
-  if (template.id === 'paddy_omalice') unlockAch('got_lucky_charms');
-  if (template.id === 'bunny_barko') unlockAch('a_dead_rabbit');
-  if (template.id === 'el_peligro') unlockAch('campeon');
-  if (template.id === 'pine_fresh') unlockAch('fresh_air');
-
-  return {
-    outcome: 'victory',
-    villainId: template.id,
-    villainName: template.name,
-    villainTier: template.tier,
-    turns: state.turn - 1,
-    xpGained,
-    gemsGained,
-    drops,
-    itemDrops,
-    newAchievements,
-    usedUpCards: [],
+  const bossAchs: Record<string, string> = {
+    paddy_omalice: 'got_lucky_charms',
+    bunny_barko: 'a_dead_rabbit',
+    el_peligro: 'campeon',
+    pine_fresh: 'fresh_air',
   };
+  if (bossAchs[template.id]) unlockAch(bossAchs[template.id]);
+
+  return endSummary(state, 'victory', [], { xpGained, gemsGained, drops, itemDrops, newAchievements });
 }
 
 export function stepBattleAnimations(state: BattleState, dt: number): void {
-  if (state.calloutTimer > 0) state.calloutTimer = Math.max(0, state.calloutTimer - dt);
-  if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
-  if (state.playerFlashTimer > 0) state.playerFlashTimer = Math.max(0, state.playerFlashTimer - dt);
-  if (state.villainFlashTimer > 0) state.villainFlashTimer = Math.max(0, state.villainFlashTimer - dt);
+  state.calloutTimer = Math.max(0, state.calloutTimer - dt);
+  state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+  state.playerFlashTimer = Math.max(0, state.playerFlashTimer - dt);
+  state.villainFlashTimer = Math.max(0, state.villainFlashTimer - dt);
 
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     state.projectiles[i].progress += dt * 3.8;
-    if (state.projectiles[i].progress >= 1) {
-      state.projectiles.splice(i, 1);
-    }
+    if (state.projectiles[i].progress >= 1) state.projectiles.splice(i, 1);
   }
-
   for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
     const ft = state.floatingTexts[i];
     ft.y += ft.vy * dt;
     ft.alpha -= dt * 1.1;
-    if (ft.alpha <= 0) {
-      state.floatingTexts.splice(i, 1);
-    }
+    if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
   }
 }
 
@@ -1047,9 +802,7 @@ export function describeStatuses(s: CombatantStatuses): string[] {
   if (s.resuscitateTurns > 0) tags.push(`Resuscitate (${s.resuscitateTurns})`);
   if (s.banWarnings > 0) tags.push(`Warnings ${s.banWarnings}/3`);
   if (s.zombies > 0) tags.push(`Zombies x${s.zombies}`);
-  if (s.ductTapeTurns > 0 && s.ductTapeElement) {
-    tags.push(`No ${ELEMENTS[s.ductTapeElement].label} (${s.ductTapeTurns})`);
-  }
+  if (s.ductTapeTurns > 0 && s.ductTapeElement) tags.push(`No ${ELEMENTS[s.ductTapeElement].label} (${s.ductTapeTurns})`);
   if (s.exhaustedTurns > 0) tags.push('Exhausted');
   if (s.alienEggTurns > 0) tags.push(`Alien Egg (${s.alienEggTurns})`);
   if (s.eggShieldTurns > 0) tags.push(`Egg Shield (${s.eggShieldTurns})`);
