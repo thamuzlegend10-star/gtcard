@@ -329,14 +329,20 @@ const checks = {
       );
     let peak = 0;
     const turns = [];
-    // A random villain can cancel every hit for several turns, so allow up to 10 turns.
-    for (const key of ['1', '2', '3', '4', '5', '1', '2', '3', '4', '5']) {
+    // The villain's moves are random (the game seeds from the clock), and Frost Breath leaves only Fire cards playable.
+    // So each turn play a card that is actually playable, and allow up to 16 turns for a hit to land.
+    for (let turn = 0; turn < 16 && peak <= 150; turn++) {
+      const slots = await page.$$eval('[data-play-slot]:not([disabled])', (els) => els.map((e) => e.dataset.playSlot));
+      if (slots.length === 0) {
+        await page.waitForTimeout(300);
+        continue;
+      }
+      const key = String(Number(slots[turn % slots.length]) + 1);
       const pending = watch(2200);
       await page.keyboard.press(key);
       const p = await pending;
       turns.push(`${key}:${p}`);
       peak = Math.max(peak, p);
-      if (peak > 150) break;
     }
     const tail = await page.evaluate(() => (document.querySelector('main')?.innerText || '').slice(-300).replace(/\s+/g, ' '));
     assert(peak > 150, `no burst word seen in the hit zones (peak accent pixels ${peak}; turns ${turns.join(' ')}; ${tail})`);
